@@ -71,7 +71,7 @@ export class ClientService {
     return {
       clients: { ...clients, rows: clients.rows.map((row) => project(row, clientFields)) },
       servicePrices: await this.reference.prices(),
-      menus: await this.catalog.products(r, a.user.phone),
+      menus: await this.catalog.products(r, a.user.phone, a.user.role === 'ADMIN'),
     };
   }
   async history(r: RequestWithId, q: z.infer<typeof historyQuery>) {

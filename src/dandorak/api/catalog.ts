@@ -13,7 +13,7 @@ import { RequestWithId } from '../../common/http';
 import { Contract } from './contract';
 import { CatalogRepository, phoneDigits, idSet } from './catalog.repository';
 import { AvailabilityRepository } from './availability.repository';
-import { actor, date, id, owner, parse, z } from './validation';
+import { actor, admin, date, id, owner, parse, z } from './validation';
 import { itemView, itemFields } from './views';
 import { project } from './repository';
 const phone = z.string().min(1).max(32);
@@ -75,8 +75,11 @@ export class CatalogService {
     const phone = this.resolvePhone(r, value);
     return this.catalog.layout(phone, session);
   }
-  async products(r: RequestWithId, value?: string) {
-    const rows = (await this.layout(r, value)).filter((x) => x.item_type === 'PRODUCT');
+  async products(r: RequestWithId, value?: string, administratorCatalog = false) {
+    if (administratorCatalog) admin(r);
+    const rows = (
+      administratorCatalog ? await this.catalog.layout(undefined) : await this.layout(r, value)
+    ).filter((x) => x.item_type === 'PRODUCT');
     return rows.map((x) => ({
       itemId: String(x.itemId),
       categoryId: Number(x.categoryId),

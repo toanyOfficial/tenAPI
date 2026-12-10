@@ -43,8 +43,8 @@ export class CatalogRepository {
       session
     );
   }
-  async layout(phone: string, session?: SqlSession) {
-    const client = await this.client(phone, session);
+  async layout(phone: string | undefined, session?: SqlSession) {
+    const client = phone === undefined ? undefined : await this.client(phone, session);
     const categories = idSet(client?.category_set);
     const aliases = idSet(client?.item_set);
     let where = '';

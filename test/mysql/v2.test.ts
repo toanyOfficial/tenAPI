@@ -712,6 +712,13 @@ test(
           await call(api, 'GET', '/api/v1/dandorak/settlement/' + path, {
             query: { startDate: date, endDate: date },
           });
+        const administrator = await new SignJWT({ role: 'ADMIN' })
+          .setProtectedHeader({ alg: 'HS256', typ: 'JWT', kid: 'test-ops' })
+          .setIssuer('test-ops').setAudience('tenAPI').setSubject('test-admin-no-phone')
+          .setJti(randomUUID()).setIssuedAt().setExpirationTime('5m')
+          .sign(new TextEncoder().encode(secret));
+        const initial = await call('DDK-108','GET','/api/v1/dandorak/regular-orders/bootstrap',{token:administrator});
+        assert.ok(initial.menus.length > 0);
         await call('DDK-135', 'POST', '/api/v1/dandorak/identity/resolve', {
           body: { value: base.phone },
           token: await customerToken(),

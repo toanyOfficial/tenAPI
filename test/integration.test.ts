@@ -33,7 +33,7 @@ test('HTTP health transitions and root readiness match without internal disclosu
     for (const path of ['/', '/health/ready']) {
       const response = await request(app.getHttpServer()).get(path).expect(503);
       assert.equal(response.body.error.code, 'NOT_READY');
-      assert.equal(response.body.error.requestId, response.headers['x-request-id']);
+      assert.equal(response.body.requestId, response.headers['x-request-id']);
       assert.ok(!JSON.stringify(response.body).includes('db-password'));
     }
     await request(app.getHttpServer()).get('/health/live').expect(200);

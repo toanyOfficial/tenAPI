@@ -1,33 +1,45 @@
-# 검증 기록
+# 검증 기록과 한계
 
-2026-12-10, Cloud `/workspace/tenAPI`, Node v24.22.3 / npm 11.19.1, 운영 DB·운영 비밀 없이 실행했습니다.
+최종 수치는 [검증 결과 JSON](validation-result.json), API별 항목은 [추적표](dandorak-coverage.md)를 참조합니다. 구현 함수나 카탈로그 등록 수로 완료를 계산하지 않습니다. 테스트가 전체 성공한 경우에만 현재 src 해시·v2 명세 해시와 함께 실제 HTTP 성공 ID를 기록하고, 보고서 생성기는 해시가 달라지면 갱신을 거부합니다.
 
-| 검사 | 결과와 한계 |
-|---|---|
-| npm ci --include=dev | 최종 lockfile로 성공, 약 6초. 기본 npm cache 쓰기 불가로 /tmp/platform-api-npm-cache 사용 |
-| npm run typecheck | src/test strict 타입 검사 성공 |
-| npm run build | 성공, dist/main.js 생성. npm test/openapi도 build를 재실행 |
-| npm test | 6개 실행, 6개 통과, 실패/skip 0 |
-| npm run openapi | 성공, docs/openapi.json 생성 |
-| npm audit --audit-level=moderate | 최종 의존성에서 0 vulnerabilities. 실행 시점의 레지스트리 결과 |
-| 운영 등록/배포/재부팅/DB 변경 | 실행하지 않음 |
+## 최종 결과
 
-단위 3개: 설정/포트·HOST 우선순위 검증, DTO 추가 필드 거부·페이지 제한, DB 미구성/예외/종료 readiness 검증.
+2026-12-10 실행: npm ci·typecheck·운영 DB/비밀 없는 build 통과. 단위/HTTP 통합/프로세스 e2e 34개, 격리 MySQL 32개 모두 통과(실패 0). HTTP 118개·내부 작업 8개 응답/동작을 검증했습니다. npm audit 취약점 0건. OpenAPI 재생성 및 현재 소스 해시와 검증 보고서의 일치도 확인했습니다.
 
-HTTP 통합 2개: Nest+Express 실응답과 OpenAPI 경로 확인, DB probe 대역의 정상→예외 전환에서 루트와 readiness 200→503 및 live 200 유지, 내부 오류 비노출과 request ID 확인. 테스트 전용 보호 컨트롤러에 인증 없음/위조 토큰·다른 사용자·사업장 헤더로 요청하면 모두 401. 이 테스트용 경로는 운영 앱에 등록되지 않습니다.
+## 실행 환경과 명령
 
-프로세스 e2e 1개: 임시 working directory의 `.env`에 잘못된 PORT/HOST를 넣고 실제 process 환경값을 지정, **dist/main.js 직접 실행**, 동적으로 고른 127.0.0.1 포트에 HTTP 요청, live 200 / ready·루트 503 확인, SIGTERM 정상 exit 0 및 30초 이내 종료 확인. 전체 해당 테스트 약 0.88초. 테스트 프로세스는 종료했고 서버는 남겨두지 않았습니다.
+Node 24.22.3 / npm 11.19.1, npm lockfile, MySQL 9.4.0 이미지 digest `sha256:135bc87cce147c3d28cecb9ad270b814cb52805af7ddeea83bfcaf157d05a6b2`를 사용했습니다.
 
-처음 설치한 TypeORM 0.3 계열의 간접 의존성에서 moderate 취약점이 확인되어 TypeORM 1.1.4로 교체했습니다. 최종 lockfile로 재설치·typecheck·전체 테스트·OpenAPI·audit를 다시 실행했습니다. npm의 @scarf/scarf 선택적 설치 스크립트 승인 알림이 있었으나 별도로 승인하지 않았고 빌드/테스트는 성공했습니다.
+```sh
+npm ci --include=dev
+npm run typecheck
+npm test
+npm run test:mysql
+npm run openapi
+npm run report:coverage
+npm audit
+```
 
-## 아직 입증하지 않은 조건
+`npm test`는 단위·HTTP 통합·실제 dist 프로세스 e2e입니다. MySQL 검증은 별도의 로컬 관리 컨테이너를 만들고 제공 스키마와 합성 데이터만 적용합니다. 컨테이너명/DB명을 확인하고 원격 운영 DB URL을 받지 않습니다. 비밀번호는 무작위 생성해 노출하지 않으며 종료 시 컨테이너/키 파일을 정리합니다. MySQL 공개키는 이 관리 컨테이너에서 직접 가져와 신뢰하고 네트워크상의 임의 키 자동 수신을 허용하지 않습니다.
 
-- 업무 DB 엔진과 같은 테스트 DB의 실제 연결·질의·바인딩·트랜잭션 commit/rollback, 정밀도/날짜 보존, pool/쿼리 timeout, 실제 DB 장애/스키마 누락·연결 종료.
-- 실제 유효 인증과 잘못된 issuer/audience/만료 검증, 인증된 다른 사용자·사업장의 객체 접근 거부. 현재는 인증을 전부 거부하므로 이것을 객체 권한 검증 성공으로 간주하지 않음.
-- 단도락 첫 읽기 기능의 경로·DTO·Entity·Repository·SQL·업무 결과.
-- 운영 포트 3900 가용성, 도메인/TLS/Caddy, appuser/systemd, 배포 도구 300/600초 제한, 이전 commit 복구와 실제 요청 drain/DB 종료.
-- 쓰기 idempotency와 중복 요청 원자성. 쓰기 기능 자체가 아직 없음.
+엑셀 라이브러리의 취약한 전이 의존성은 glob 15.0.3 / unzipper 0.12.5 / uuid 11.1.1로 고정했습니다. 실제 업로드 및 양식 읽기→작성→다운로드→재읽기로 호환성을 검증하며 audit 결과를 따로 기록합니다. 잠금 파일 없이 부동 버전을 설치하지 않습니다.
 
-위 조건은 docs/contracts.md의 자료와 테스트 DB 접근/승인이 필요합니다. 기반 코드는 실행 가능하지만 **업무 연계 완료/운영 준비 완료는 아닙니다**. 기본 DB probe는 의도적으로 false이며 배포 루트 검사에 503을 반환합니다.
+## 실제 검사 내용
 
-Cloud 재사용을 위한 install_script(버전 확인/ci/typecheck/build)와 start_skill(기존 checkout 사용·실행·미연동 제한·검사)을 환경 초안에 저장했습니다. 초안 저장은 실행·새 환경 검증·게시가 아닙니다. 환경 설정에서 검토·저장한 뒤 게시해야 재사용 가능한 게시 버전이 됩니다.
+- 제공 38개 테이블·컬럼/타입 매핑, synchronize/migrationsRun/dropSchema 비활성, 명세 테이블 의존성과의 대조. information_schema는 시스템 읽기 의존성으로 구분.
+- 실제 JOSE 서명 JWT의 issuer/audience/만료·역할 상한·서비스 scope/domain·사업장 허용 목록, 타 고객 주문/견적/작업 결과 접근 거부. 테스트 가짜 guard로 인증을 우회하지 않음.
+- 118개 HTTP API와 8개 내부 작업의 실제 DB 정상 호출. JSON은 실제 응답 DTO 스키마를 검증하고 HTML/XLSX는 MIME·내용·정밀도·XSS escaping·재읽기를 검사. OpenAPI 경로/메서드 및 operationId 고유성 확인.
+- 주문 preview/생성의 같은 계산, 동시 같은 키 4회 중 한 번만 저장, 잘못된 키 본문·오래된 버전 거부, 편집 견적·복수 결제요청·단가 보존, 취소/복원의 소유권과 가용량 일관성.
+- operation lookup/resolve, 미실행 중단 tombstone, 작업 실행 도중 별도 연결의 abort 경합. 중단이 먼저 저장되면 업무 INSERT가 실제 rollback되는지 확인. 연결 재시작 후 durable replay.
+- 실제 DB 질의의 파라미터 바인딩/주입 거부, BIGINT/DECIMAL/시각 문자열 정밀도, 질의 timeout, pool 초과 제한, 실패한 관련 쓰기의 원자적 rollback.
+- 결제 매핑 미리보기 후 상태 재검증, 임시 그룹·전체 완료, 자동 정확한 합계, 잔액 생성/소진/강제 완료와 중복 원천 거부. 장부 역사 수정 후 후속 잔액 재계산.
+- 결제 파일 multipart/JSON 입력·분류·선택 저장·DB 중복 재확인·번호 마스킹, 세금 발급 자료 검증과 59열 XLSX 값 재확인. CARD_ONLINE 암호문 저장 및 평문 응답 배제.
+- 실제 9/10/15개 활성 주문의 smooth/busy/closed, busy 최소액 1.5배, 거부된 주문이 추가로 저장되지 않음.
+- 내부 28일 집계·다음날 문자 대상 실제 행·규칙별 작업 생성/중복 방지·선점/변조 lease 거부·ack/만료 토큰 상태 저장. 외부 발송은 실행하지 않음.
+- 테스트 DB 컨테이너 실제 중단 시 root/readiness=503, liveness=200 유지. 별도 dist/main.js 직접 실행으로 PORT/HOST와 process 환경의 .env 우선순위, SIGTERM 정상 종료/30초 미만 확인.
+
+## 검증하지 않은 운영 항목
+
+운영 DB 접속·운영 데이터/DDL 변경·배포·재시작·PR 병합은 실행하지 않았습니다. 합성 데이터의 테스트 통과는 실제 모든 레거시 데이터의 품질·운영 트래픽 성능·실제 로그인 연계·외부 발송/홈택스 수용을 보장하지 않습니다.
+
+기존 웹 세션을 JWT 주장에 매핑하는 계약, 서버별 scope/사업장 키 설정과 키 교체, DB 최소 권한/TLS, 포트/Caddy/도메인, 직접 DB 쓰기 및 기존 작업 실행자의 전환은 서비스 이전 단계에서 확인합니다. XLSX 2MiB/500행 등 입력 제한과 지원 형식은 [계약](contracts.md)에 명시합니다. 이미 제공된 전체 DDL·운영 비밀번호·제외 기능 자료를 다시 요구하지 않습니다.

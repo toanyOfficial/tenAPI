@@ -1,0 +1,16 @@
+{
+  "source": "dandorak.zip / dandorak.sql",
+  "zipSha256": "a174346fe229e7b9d467ba584a8c9661fcee895a27a6eba6430bca4ce7d88964",
+  "databaseEngine": "MySQL Community Server",
+  "sourceVersion": "9.4.0",
+  "sourceTableCount": 43,
+  "mappedTableCount": 38,
+  "excludedTables": [
+    "banks",
+    "deposit_requests",
+    "recipients",
+    "recipient_aliases",
+    "dandorak_payment"
+  ],
+  "dataRowsImportedFromUser": 0
+}

@@ -1,4 +1,7 @@
 import { Module } from '@nestjs/common';
-// Dandorak-specific rules belong here. No invented resources or table mappings.
-@Module({})
+import { DatabaseModule } from '../database/database.module';
+import { DandorakReadController } from './read/read.controller';
+import { DandorakReadRepository } from './read/read.repository';
+import { DandorakReadService } from './read/read.service';
+@Module({ imports: [DatabaseModule], controllers: [DandorakReadController], providers: [DandorakReadRepository, DandorakReadService] })
 export class DandorakModule {}

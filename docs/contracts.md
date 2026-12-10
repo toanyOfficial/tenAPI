@@ -1,45 +1,63 @@
-# API·DB 매핑·인증 계약
+# 단도락 API·DB·인증 계약
 
-## 확정된 기반 계약
+## 근거와 구현 상태
 
-API prefix는 `/api/v1`, 단도락 영역은 `/api/v1/dandorak`입니다. 업무 자원명은 미정이며 가상 주문/매출 테이블을 만들지 않습니다. 헬스 정상 응답은 `{ "status": "ok" }`, 준비 실패 응답은 HTTP 503과 아래 오류 형식입니다.
+사용자가 제공한 `DANDORAK_API_DEVELOPMENT_SPEC.xlsx`의 HTTP API 135개·내부 작업 8개를 `src/dandorak/spec/catalog.json`과 [전체 추적표](dandorak-coverage.md)에 보존합니다. 원문 필드 후보를 확정된 API/DB 계약으로 간주하지 않습니다. 표에 이름이 있다는 사실은 구현 완료를 뜻하지 않습니다.
 
-```json
-{"error":{"code":"NOT_READY","message":"Service unavailable","requestId":"server-generated-uuid"}}
-```
+추가 제공된 `dandorak.zip/dandorak.sql`은 MySQL Community Server **9.4.0**의 스키마이며 테이블 43개, INSERT 0개입니다. 따라서 `mysql2`를 추가했습니다. 명세에서 사용하지 않는 송금/수취인 관련 4개 및 `dandorak_payment`를 제외한 38개 테이블의 물리 컬럼 타입·nullable·PK·정밀도를 TypeORM EntitySchema로 매핑했습니다. 데이터는 복제하지 않았습니다. 스키마 출처/해시는 [provenance.json](schema/provenance.json)에 기록합니다.
 
-모든 응답에 `X-Request-ID`를 반환합니다. 외부 request ID, user_id, project_id, tenant_id를 신뢰하지 않습니다. 인증 거부 401, 권한 거부 403, 검증 오류 400, 없는 경로 404를 같은 오류 형태로 제공합니다. 예외 메시지나 입력값을 응답/운영 로그로 복사하지 않습니다. 현재 운영 로그는 시작 이벤트/포트 또는 일반화한 시작 실패만 기록합니다. CORS는 기본 비활성이고 인증을 대신하지 않습니다.
+`GET /api/v1/dandorak/customer/district-policy` (DDK-004)는 Controller → Service → Repository → 실제 MySQL 읽기를 구현했습니다. 현재 운영 인증 guard는 전부 거부하므로 외부 업무 호출에 401을 반환합니다. 테스트에서만 신뢰된 사용자 대역을 주입해 SQL·HTTP 계약을 검증합니다. 나머지 API를 가짜 성공 응답/범용 SQL/자동 CRUD로 생성하지 않았습니다.
 
-업무 응답은 명시적인 응답 DTO 매핑으로 허용한 필드만 반환해야 합니다. Entity 반환 금지. 금액/DECIMAL과 BIGINT 식별자는 JSON 문자열을 기본 계약 후보로 삼고 Number로 변환하지 않습니다. 금액 통화·소수 자릿수·반올림, BIGINT 부호/범위, DATE와 timestamp/timezone의 의미는 실제 스키마와 요구사항으로 확정합니다. DATE는 날짜 문자열, 시간대 있는 시각은 UTC ISO 8601로 표현하되 원본의 의미를 임의 변환하지 않습니다.
+## HTTP 계약
 
-## 첫 읽기 기능의 필수 입력 자료 (미제공)
+업무 JSON 성공: `{ "data": ..., "requestId": "server-generated-uuid" }`
 
-1. DB 엔진·버전, 읽기 대상 테이블/뷰 DDL과 키·인덱스·관계, 소유권/사업장 관계, 시간대·문자셋/콜레이션·삭제 정책. 민감 데이터 없이 제공.
-2. 실제 자원명, HTTP 경로, 조회 조건, 정렬/페이지 방식, 최대 크기, 응답 예시, 빈 결과/없는 객체 처리 규칙.
-3. 사용자·서비스·프로젝트·사업장 접근 허용 행렬. 단도락 OPS와 랜딩 권한을 분리할 기준.
-4. 테스트 DB의 동일 엔진·버전, 스키마와 비식별 fixture. 테스트 DB 생성/데이터 쓰기에 대한 별도 승인과 범위. 비밀값은 환경 설정으로만 전달.
-5. 첫 기능의 수용 기준과 성능 목표.
+오류: `{ "error": { "code": "...", "message": "..." }, "requestId": "..." }`
 
-## DB 연계 대기
+`X-Request-ID`는 API가 생성합니다. 외부 request ID나 신원 헤더를 그대로 믿지 않습니다. 400 입력, 401 미인증, 403 권한, 404 없음, 409 충돌, 422 업무 검증, 429 제한, 500 내부 오류, 503 의존성/미확정 계약을 구분합니다. 예외/SQL/입력/토큰/전화번호를 응답에 복사하지 않습니다. production 로그에는 requestId·HTTP 상태·처리 시간만 기록하며 호출 주체는 실제 인증 어댑터 연계 후 검증된 ID만 추가해야 합니다.
 
-TypeORM만 설치했습니다. 배포 사이트의 MySQL 사용은 업무 DB 엔진의 증거가 아닙니다. 엔진 확인 후 MySQL이면 mysql2를 설치하고 lockfile에 기록합니다. 다른 엔진이면 해당 드라이버를 사용합니다. 현재 DB 관련 환경변수나 Entity/테이블 매핑은 없습니다.
+페이지 목록의 공통 DTO는 page≥1, pageSize 1~100입니다. Repository는 안정적인 정렬과 같은 범위의 total을 제공해야 합니다. 기존 명세의 limit/offset 후보는 최종 API별 계약에서 정리해야 합니다. 파일 응답은 StreamableFile과 MIME/Content-Disposition을 사용하고 JSON envelope에서 제외합니다. 실제 파일·HTML 템플릿/엑셀 계약은 미확정입니다.
 
-`schemaSafety`의 synchronize=false, migrationsRun=false, dropSchema=false를 실제 DataSource에 반드시 적용합니다. 설치/빌드/시작에 migration/DDL을 넣지 않습니다. 운영 DB는 별도 승인 없이 변경하지 않습니다.
+헬스 정상 응답은 `{ "status": "ok" }`로 별도 유지합니다. 사용자 원래 요구의 `/health/live`, `/health/ready`, `/`가 prefix/인증 예외입니다. 명세 DDK-134의 `/api/v1/health/ready`와 ‘DB 연결만 확인’은 기존의 ‘초기화·DB·필요 스키마 확인’ 요구와 다릅니다. 이를 임의로 대체하거나 우회하지 않았습니다. 내부 노출 범위는 Caddy/방화벽에서 별도 운영 설정해야 하며 이 작업에서 변경하지 않았습니다.
 
-`databaseBudgets`는 설계 예산(풀 10, 연결/풀 획득 3초, 쿼리 2초, readiness 2.5초)입니다. 현재 실제 DB 타임아웃이 구성됐다는 뜻은 아닙니다. 드라이버 확정 후 지원하는 옵션/서버 statement timeout으로 실제 강제하고 timeout 시 취소·연결 반환까지 동일 엔진 테스트로 입증해야 합니다. Promise.race는 readiness 응답의 상한만 보장하며 DB 쿼리 취소를 대체하지 않습니다. TypeORM maxQueryExecutionTime은 로그 임계치일 뿐 timeout이 아닙니다.
+OpenAPI는 3.1.0으로 생성합니다. DDK-004는 미출시 상태를 설명에 표시합니다. 135개 API의 미확정 모델을 임의의 OpenAPI 스키마로 공개하지 않습니다.
 
-readiness 어댑터는 현재 항상 false입니다. 실제 구현 시 연결 확인과 승인된 필요 테이블/컬럼·스키마 버전의 읽기 검사, 필수 인증 설정 초기화까지 성공해야 true로 바꿉니다. 검사 자체가 DDL을 실행해서는 안 됩니다. 실패 원인은 외부 응답에 노출하지 않습니다. DataSource 수명주기와 종료 destroy도 이때 구현합니다.
+## MySQL 연결과 안전 조건
 
-질의는 고정된 자원별 Repository에서 파라미터 바인딩합니다. 정렬 컬럼은 서버 allowlist로 제한합니다. 업무 단위 Service가 `inTransaction`의 manager를 Repository에 전달해 같은 트랜잭션을 유지해야 합니다. 페이지/정밀도/권한 조건을 포함한 실제 SQL 검증은 미완료입니다.
+`DB_ENABLED=false`가 기본이며 설치·build·OpenAPI 생성은 DB 없이 가능합니다. true일 때 DB_HOST/DB_USER/DB_PASSWORD/DB_NAME이 필수이고 DB_PORT 기본은 3306입니다. process 환경변수가 .env보다 우선합니다. production은 검증된 TLS를 요구하고 사설 CA는 DB_TLS_CA_FILE로 설정합니다. DB_SERVER_PUBLIC_KEY_FILE은 개발/격리 테스트에서 신뢰된 경로로 받은 RSA 공개키를 고정하는 용도입니다. 네트워크에서 공개키를 무검증으로 가져오는 옵션은 활성화하지 않습니다. DATABASE_URL은 지원하지 않습니다.
 
-## 인증 연계 대기
+DataSource는 synchronize=false, migrationsRun=false, dropSchema=false, logging=false입니다. 서버 시작/설치/빌드에서 DDL/migration을 실행하지 않습니다. pool 10, 연결 3초, 대기열 비활성(가득 차면 즉시 실패), 쿼리 client deadline 2초입니다. 연결별 SELECT max_execution_time=1.8초, InnoDB lock wait=2초를 설정합니다. TypeORM 자체 질의에도 enableQueryTimeout/maxQueryExecutionTime=2초를 설정합니다. 쿼리 client timeout 시 연결을 파기해 풀에 재사용하지 않습니다. 긴 쓰기 질의의 서버 중단 시점까지 항상 2초라고 보장하지는 않습니다.
 
-발급자나 JWT/세션/API key 프로토콜을 임의로 정하지 않았습니다. 현재 전역 guard는 헬스 외 등록 핸들러를 무조건 401로 거부합니다. 가짜 토큰이나 신원 헤더로 우회할 수 없으나 이것은 실제 인증/객체 권한 구현 완료가 아닙니다.
+readiness DB probe는 SELECT 1과 제공된 38개 매핑의 테이블·컬럼명/기본 타입 존재를 읽기 전용으로 검사합니다. 인덱스·FK·모든 업무 제약의 충분성 검증을 대체하지 않습니다. HTTP readiness 예산은 2.5초입니다. **DB 검사 성공만으로 전체 readiness를 true로 바꾸지 않습니다.** 인증/업무 계약이 미출시 상태라 현재 root/ready는 503입니다.
 
-필요 자료: 서비스 신원 검증 방식/키 관리·회전, 최종 사용자 위임 표현과 검증 방법, 발급자/audience/만료·재사용 방지·폐기 정책, Next.js 세션에서 API 신원으로 연결하는 신뢰 경계, 서비스별 업무 범위와 사용자·사업장 관계의 권위 있는 출처. JWT를 쓴다면 알고리즘/JWKS 계약도 필요합니다.
+Repository SQL은 고정된 테이블/컬럼을 사용하고 입력을 바인딩합니다. 단도락 외 서비스는 별도 namespace·scope·Repository 경계를 사용합니다. 업무 API에서 임의 SQL/테이블명은 받지 않습니다. 트랜잭션은 같은 SqlSession/연결에서 START→업무 변경→COMMIT, 실패 시 ROLLBACK하며 종료 때 DataSource를 닫습니다.
 
-미래 인증 어댑터는 서비스와 사용자 신원을 별도로 검증한 VerifiedPrincipal을 생성하고, Service는 객체별 접근을 ObjectAuthorizer로 확인한 뒤 사용자·사업장 범위가 제한된 Repository 질의를 실행해야 합니다. 인터페이스만 존재하며 구현체는 아직 없습니다. 클라이언트 입력만으로 principal을 생성하면 안 됩니다. 토큰과 DB 자격증명은 Next.js 서버에만 보관합니다.
+BIGINT/DECIMAL/DATE/DATETIME/TIMESTAMP는 드라이버에서 문자열로 받아 정밀도와 원본 표현을 유지합니다. INT UNSIGNED인 DDK-004 금액은 JSON 정수로 정확히 표현 가능합니다. 큰 정수 계산은 bigint 후 문자열로 반환합니다. DECIMAL에 소수 원화가 있으면 임의 반올림하지 않고 계약 대기 오류를 냅니다. 업무 시간은 Asia/Seoul이나 기존 DATETIME/TIMESTAMP 저장 시간대는 확인 전 임의 UTC 변환하지 않습니다.
 
-## 쓰기 확대 전 필수 계약
+## 구현된 업무 규칙의 범위
 
-현재 쓰기 API는 없습니다. 위험한 쓰기는 주체·업무·요청 내용에 묶인 idempotency key, 결과 보관/만료, 동일 키·다른 내용 충돌 409, 동시 재시도와 트랜잭션 원자성 규칙을 먼저 확정해야 합니다. 프로세스 메모리 캐시만으로 중복 방지를 보장하지 않습니다. 기존 DB에 지원 구조가 없으면 별도의 스키마 변경 승인 작업으로 분리합니다. 승인 없이 테이블을 추가하지 않습니다.
+- DB가 제공한 119/91 단가를 입력으로 일반 배송/수거 요금 수량을 계산합니다. PRODUCT만 N에 포함합니다. 단가는 코드에 고정하지 않습니다. 수거 없음/무료·N×Pp<D·동일 경계·초과를 구분합니다.
+- feeBasis가 같으면 기존 서비스 품목과 단가를 보존하고 명시적 재계산을 구분합니다. feeBasis는 모든 영향 입력에서 Repository가 생성해야 하며 아직 DB 어댑터가 없습니다. 단골 계약/매장 픽업/수동 금액→수량 변환 규칙을 추측하지 않습니다.
+- 정수 견적 합계·할인 계산, 편집/분할 견적 보존 대상 분류를 제공합니다. 과도 할인·부가세/반올림·분할 기준은 미확정입니다. 기존 복수 결제요청 동기화는 아직 없습니다.
+- 결제 매핑의 양수 금액, 취소 원천 제외, 중복/과다 배분, 전체 그룹 완료, 미수·선수 금액을 검사합니다. 내부 link 계산 모델은 실제 map 테이블 한 행에 양쪽 ID를 넣는 모델이 아닙니다. 실제 테이블은 한 행에 quote/card/tax/remain 중 정확히 하나만 허용하고 그룹으로 묶이므로 저장 어댑터는 별도 구현해야 합니다. 자동 후보 동일성/우선순위/허용 오차는 미확정입니다.
+- 취소/복원을 명시적 명령으로 구분하고 version 충돌, 관리자 복원, 상태가 실제로 바뀔 때만 집계/취소 알림이 필요함을 계산합니다. 실제 취소 쓰기·집계 SQL·문자는 미구현입니다.
+- 스키마의 장부 계산식(previous+order-payment+adjustment), 후속 잔액 계산과 공개 메뉴 후보 조건을 제공합니다. 장부 정렬/키 정규화와 이미지 저장 위치는 미확정입니다.
+- 고객 전날 15:00 KST cutoff와 JOB-003/004/005의 시간 조건 함수를 제공합니다. 명세에 따라 접수/상담 승인 정책은 호출 서비스 책임이며 API가 관리자 승인 여부를 입력 플래그로 믿지 않습니다.
+
+## 중복 방지와 커밋 후 알림
+
+IdempotentCommands는 검증된 서비스/사용자/업무/대상으로 키 범위를 분리하고, 검증된 body·path·query·version의 canonical SHA-256을 비교합니다. 같은 키·같은 요청은 결과 재사용, 다른 요청은 409입니다. 재사용 전에도 권한을 다시 확인합니다.
+
+MysqlCommandStore는 기존 `dandorak_kakao_order_mutations`를 사용하는 **미활성 opt-in 어댑터**입니다. 새 API의 범위 해시를 p1로 시작하는 64자 저장 ID로 만들어 기존 외부 request ID와 분리합니다. PK 예약→업무 쓰기→result_json 저장이 한 트랜잭션에 포함되며 미완료 예약은 커밋하지 않습니다. 동시 재시도·재연결 후 재사용·실패 원자성은 실제 MySQL에서 검증합니다. 운영 연결/컨트롤러에는 아직 등록하지 않았습니다. 운영 사용 전 기존 호출자와의 키 구획, 결과 개인정보/보관·만료·삭제, operation API 소유권 계약을 확정해야 합니다.
+
+알림은 트랜잭션 내 고유 event key enqueue와 커밋된 outbox 선점/발송/재시도 포트로 분리합니다. 실제 SMS outbox 스키마·provider와 FCM 어댑터/스케줄러는 아직 없습니다. provider의 idempotency가 없으면 send 후 ack 전 crash에서 정확히 한 번 발송을 보장할 수 없습니다. 이 제한을 숨기지 않습니다.
+
+## 남은 자료와 확인 사항
+
+1. 서비스 자격증명, 사용자/승인 주체 위임, issuer/audience/폐기·회전·만료·재사용 방지 계약. 실제 관리자 역할·주문/고객/사업장 소유권의 권위 있는 출처. push_subscriptions의 역할 문자열을 인증 근거로 사용하지 않습니다.
+2. 누락 DDL: ingredient, ingredient_price, ingredient_unit_conversion, recipe, recipe_item.
+3. 이미지 저장 위치/관계와 included_item_set, item_set, category_set의 비식별 JSON 구조. 현재 item 테이블에는 이미지 컬럼이 없습니다. checklistIds의 주문 연결 관계도 덤프에 없습니다.
+4. 일반/단골/픽업의 입력 검증, 수동요금 의미, 주문가능 smooth/busy/closed 임계치·수동 우선 정책, 주문 상태/시간대·결제/설문 하위 타입, 버전 토큰 방식. order_header에는 전용 version 컬럼이 없고 timestamp는 nullable이므로 임의 version 컬럼을 추가하지 않습니다.
+5. 카드 암호화/복호화·키 관리/결제 토큰 연계. 평문 카드 응답 금지와 명세의 cardNumber 출력 후보는 마스킹/최소 반환으로 확정해야 합니다.
+6. 문자/FCM/주소검색/네이버 수집 계약, 파일 형식/크기/템플릿·업로드 중복 ID 기준, 작업 재시도/lease/운영 실행 책임.
+7. 실제 접속 주소·TLS CA와 최소 권한 계정은 비밀 환경 설정으로만 제공. 운영 DB 변경·DDL·배포·기존 웹 수정은 별도 승인 없이는 실행하지 않습니다.

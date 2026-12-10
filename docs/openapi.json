@@ -1,5 +1,5 @@
 {
-  "openapi": "3.0.0",
+  "openapi": "3.1.0",
   "paths": {
     "/health/live": {
       "get": {
@@ -83,11 +83,103 @@
           "health"
         ]
       }
+    },
+    "/api/v1/dandorak/customer/district-policy": {
+      "get": {
+        "description": "DB mapping implemented; authentication contract pending. Production guard currently denies every call (401). Not released.",
+        "operationId": "DDK-004",
+        "parameters": [
+          {
+            "name": "province",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "maxLength": 50,
+              "type": "string"
+            }
+          },
+          {
+            "name": "district",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "maxLength": 50,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DistrictPolicyEnvelopeDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "지역별 최소주문금액·배송비",
+        "tags": [
+          "dandorak-draft"
+        ]
+      }
     }
   },
   "info": {
     "title": "Platform API",
-    "description": "Foundation only. Dandorak resources and security scheme await approved contracts. Readiness is 503 until DB/schema/auth integration is implemented.",
+    "description": "MySQL 9.4 schema mapped; DDK-004 read implemented but unreleased. Production business calls currently return 401 until authentication is approved. Readiness remains 503. Other API/model contracts are pending.",
     "version": "1.0",
     "contact": {}
   },
@@ -101,8 +193,7 @@
           "status": {
             "type": "string",
             "enum": [
-              "ok",
-              "not_ready"
+              "ok"
             ]
           }
         },
@@ -118,16 +209,11 @@
           },
           "message": {
             "type": "string"
-          },
-          "requestId": {
-            "type": "string",
-            "format": "uuid"
           }
         },
         "required": [
           "code",
-          "message",
-          "requestId"
+          "message"
         ]
       },
       "ErrorResponseDto": {
@@ -135,10 +221,54 @@
         "properties": {
           "error": {
             "$ref": "#/components/schemas/ErrorDetailDto"
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
           }
         },
         "required": [
-          "error"
+          "error",
+          "requestId"
+        ]
+      },
+      "DistrictPolicyResponseDto": {
+        "type": "object",
+        "properties": {
+          "district": {
+            "type": "string"
+          },
+          "deliveryFee": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295
+          },
+          "minimumOrderAmount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295
+          }
+        },
+        "required": [
+          "district",
+          "deliveryFee",
+          "minimumOrderAmount"
+        ]
+      },
+      "DistrictPolicyEnvelopeDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/DistrictPolicyResponseDto"
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "data",
+          "requestId"
         ]
       }
     }

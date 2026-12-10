@@ -16,8 +16,8 @@ test('configuration validates ports and gives process HOST priority over HOSTNAM
 test('DTO enforces limit and rejects unknown fields', async () => {
   const pipe = validationPipe();
   const metadata = { type: 'query' as const, metatype: PaginationQueryDto };
-  assert.equal((await pipe.transform({ limit: '50' }, metadata) as PaginationQueryDto).limit, 50);
-  for (const value of [{ limit: '101' }, { limit: '-1' }, { tenant_id: 'forged' }, { limit: '1.5' }]) {
+  assert.equal((await pipe.transform({ pageSize: '50' }, metadata) as PaginationQueryDto).pageSize, 50);
+  for (const value of [{ pageSize: '101' }, { page: '0' }, { tenant_id: 'forged' }, { pageSize: '1.5' }]) {
     await assert.rejects(pipe.transform(value, metadata));
   }
 });

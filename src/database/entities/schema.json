@@ -1,0 +1,3336 @@
+[
+  {
+    "name": "card_approval_details",
+    "tableName": "card_approval_details",
+    "columns": {
+      "id": {
+        "name": "id",
+        "type": "bigint",
+        "nullable": false,
+        "primary": true,
+        "generated": "increment"
+      },
+      "external_id": {
+        "name": "external_id",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 100
+      },
+      "transaction_type": {
+        "name": "transaction_type",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 20
+      },
+      "transaction_date": {
+        "name": "transaction_date",
+        "type": "date",
+        "nullable": true,
+        "primary": false
+      },
+      "transaction_time": {
+        "name": "transaction_time",
+        "type": "time",
+        "nullable": true,
+        "primary": false
+      },
+      "card_company": {
+        "name": "card_company",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 100
+      },
+      "affiliate_card_company": {
+        "name": "affiliate_card_company",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 100
+      },
+      "card_number": {
+        "name": "card_number",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 50,
+        "select": false
+      },
+      "approval_no": {
+        "name": "approval_no",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 50
+      },
+      "approval_amount": {
+        "name": "approval_amount",
+        "type": "decimal",
+        "nullable": true,
+        "primary": false,
+        "precision": 15,
+        "scale": 2
+      },
+      "installment_period": {
+        "name": "installment_period",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 50
+      },
+      "status": {
+        "name": "status",
+        "type": "enum",
+        "nullable": false,
+        "primary": false,
+        "enum": [
+          "complete_auto",
+          "complete_manual",
+          "partially_complete",
+          "initial"
+        ]
+      },
+      "cancel_yn": {
+        "name": "cancel_yn",
+        "type": "tinyint",
+        "nullable": false,
+        "primary": false
+      },
+      "created_at": {
+        "name": "created_at",
+        "type": "timestamp",
+        "nullable": true,
+        "primary": false
+      },
+      "updated_at": {
+        "name": "updated_at",
+        "type": "timestamp",
+        "nullable": true,
+        "primary": false
+      }
+    },
+    "synchronize": false
+  },
+  {
+    "name": "dandorak_category",
+    "tableName": "dandorak_category",
+    "columns": {
+      "id": {
+        "name": "id",
+        "type": "smallint",
+        "nullable": false,
+        "primary": true,
+        "generated": "increment"
+      },
+      "name": {
+        "name": "name",
+        "type": "varchar",
+        "nullable": false,
+        "primary": false,
+        "length": 6
+      },
+      "created_at": {
+        "name": "created_at",
+        "type": "datetime",
+        "nullable": true,
+        "primary": false
+      },
+      "updated_at": {
+        "name": "updated_at",
+        "type": "datetime",
+        "nullable": true,
+        "primary": false
+      },
+      "remark": {
+        "name": "remark",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 25
+      },
+      "comparative_quote_name": {
+        "name": "comparative_quote_name",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 25
+      }
+    },
+    "synchronize": false
+  },
+  {
+    "name": "dandorak_checklist",
+    "tableName": "dandorak_checklist",
+    "columns": {
+      "id": {
+        "name": "id",
+        "type": "int",
+        "nullable": false,
+        "primary": true,
+        "unsigned": true,
+        "generated": "increment"
+      },
+      "name": {
+        "name": "name",
+        "type": "varchar",
+        "nullable": false,
+        "primary": false,
+        "length": 50
+      },
+      "created_at": {
+        "name": "created_at",
+        "type": "datetime",
+        "nullable": true,
+        "primary": false
+      },
+      "updated_at": {
+        "name": "updated_at",
+        "type": "datetime",
+        "nullable": true,
+        "primary": false
+      }
+    },
+    "synchronize": false
+  },
+  {
+    "name": "dandorak_client",
+    "tableName": "dandorak_client",
+    "columns": {
+      "id": {
+        "name": "id",
+        "type": "int",
+        "nullable": false,
+        "primary": true,
+        "generated": "increment"
+      },
+      "phone": {
+        "name": "phone",
+        "type": "varchar",
+        "nullable": false,
+        "primary": false,
+        "length": 32
+      },
+      "title": {
+        "name": "title",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 16
+      },
+      "manager_name": {
+        "name": "manager_name",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 5
+      },
+      "manager_phone": {
+        "name": "manager_phone",
+        "type": "varchar",
+        "nullable": false,
+        "primary": false,
+        "length": 32
+      },
+      "address": {
+        "name": "address",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 128
+      },
+      "roadAddress": {
+        "name": "roadAddress",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 128
+      },
+      "detailedAdress": {
+        "name": "detailedAdress",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 128
+      },
+      "item_set": {
+        "name": "item_set",
+        "type": "json",
+        "nullable": true,
+        "primary": false
+      },
+      "category_set": {
+        "name": "category_set",
+        "type": "json",
+        "nullable": true,
+        "primary": false
+      },
+      "latitude": {
+        "name": "latitude",
+        "type": "double",
+        "nullable": true,
+        "primary": false
+      },
+      "longitude": {
+        "name": "longitude",
+        "type": "double",
+        "nullable": true,
+        "primary": false
+      },
+      "delivery_qty": {
+        "name": "delivery_qty",
+        "type": "tinyint",
+        "nullable": true,
+        "primary": false
+      },
+      "pickup_qty": {
+        "name": "pickup_qty",
+        "type": "tinyint",
+        "nullable": true,
+        "primary": false
+      },
+      "minimun_order": {
+        "name": "minimun_order",
+        "type": "mediumint",
+        "nullable": true,
+        "primary": false
+      },
+      "created_at": {
+        "name": "created_at",
+        "type": "datetime",
+        "nullable": true,
+        "primary": false
+      },
+      "updated_at": {
+        "name": "updated_at",
+        "type": "datetime",
+        "nullable": true,
+        "primary": false
+      },
+      "remarks": {
+        "name": "remarks",
+        "type": "text",
+        "nullable": true,
+        "primary": false
+      },
+      "type_qty_limit_yn": {
+        "name": "type_qty_limit_yn",
+        "type": "tinyint",
+        "nullable": true,
+        "primary": false
+      },
+      "tax_invoice_settle_type": {
+        "name": "tax_invoice_settle_type",
+        "type": "tinyint",
+        "nullable": false,
+        "primary": false,
+        "unsigned": true
+      },
+      "payment_settle_type": {
+        "name": "payment_settle_type",
+        "type": "tinyint",
+        "nullable": false,
+        "primary": false,
+        "unsigned": true
+      },
+      "payment_method": {
+        "name": "payment_method",
+        "type": "enum",
+        "nullable": false,
+        "primary": false,
+        "enum": [
+          "CARD_ONLINE",
+          "CARD_ONSITE",
+          "CASH",
+          "BANK_TRANSFER",
+          "MIXED",
+          "OTHER"
+        ]
+      }
+    },
+    "synchronize": false
+  },
+  {
+    "name": "dandorak_employee",
+    "tableName": "dandorak_employee",
+    "columns": {
+      "id": {
+        "name": "id",
+        "type": "smallint",
+        "nullable": false,
+        "primary": true,
+        "generated": "increment"
+      },
+      "name": {
+        "name": "name",
+        "type": "varchar",
+        "nullable": false,
+        "primary": false,
+        "length": 10
+      },
+      "role": {
+        "name": "role",
+        "type": "tinyint",
+        "nullable": false,
+        "primary": false
+      },
+      "break_days": {
+        "name": "break_days",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 20
+      },
+      "created_at": {
+        "name": "created_at",
+        "type": "datetime",
+        "nullable": true,
+        "primary": false
+      },
+      "updated_at": {
+        "name": "updated_at",
+        "type": "datetime",
+        "nullable": true,
+        "primary": false
+      }
+    },
+    "synchronize": false
+  },
+  {
+    "name": "dandorak_item",
+    "tableName": "dandorak_item",
+    "columns": {
+      "id": {
+        "name": "id",
+        "type": "int",
+        "nullable": false,
+        "primary": true,
+        "generated": "increment"
+      },
+      "name": {
+        "name": "name",
+        "type": "varchar",
+        "nullable": false,
+        "primary": false,
+        "length": 8
+      },
+      "long_name": {
+        "name": "long_name",
+        "type": "varchar",
+        "nullable": false,
+        "primary": false,
+        "length": 20
+      },
+      "main_dish": {
+        "name": "main_dish",
+        "type": "varchar",
+        "nullable": false,
+        "primary": false,
+        "length": 40
+      },
+      "price": {
+        "name": "price",
+        "type": "mediumint",
+        "nullable": false,
+        "primary": false
+      },
+      "included_item_set": {
+        "name": "included_item_set",
+        "type": "json",
+        "nullable": true,
+        "primary": false
+      },
+      "created_at": {
+        "name": "created_at",
+        "type": "datetime",
+        "nullable": true,
+        "primary": false
+      },
+      "updated_at": {
+        "name": "updated_at",
+        "type": "datetime",
+        "nullable": true,
+        "primary": false
+      },
+      "item_type": {
+        "name": "item_type",
+        "type": "enum",
+        "nullable": false,
+        "primary": false,
+        "enum": [
+          "PRODUCT",
+          "GOODS",
+          "SERVICE",
+          "OTHER"
+        ]
+      }
+    },
+    "synchronize": false
+  },
+  {
+    "name": "dandorak_item_client",
+    "tableName": "dandorak_item_client",
+    "columns": {
+      "id": {
+        "name": "id",
+        "type": "int",
+        "nullable": false,
+        "primary": true,
+        "generated": "increment"
+      },
+      "name_item_client": {
+        "name": "name_item_client",
+        "type": "varchar",
+        "nullable": false,
+        "primary": false,
+        "length": 8
+      },
+      "id_item_dandorak": {
+        "name": "id_item_dandorak",
+        "type": "int",
+        "nullable": false,
+        "primary": false
+      },
+      "created_at": {
+        "name": "created_at",
+        "type": "datetime",
+        "nullable": true,
+        "primary": false
+      },
+      "updated_at": {
+        "name": "updated_at",
+        "type": "datetime",
+        "nullable": true,
+        "primary": false
+      }
+    },
+    "synchronize": false
+  },
+  {
+    "name": "dandorak_item_position",
+    "tableName": "dandorak_item_position",
+    "columns": {
+      "id": {
+        "name": "id",
+        "type": "bigint",
+        "nullable": false,
+        "primary": true,
+        "generated": "increment"
+      },
+      "seq": {
+        "name": "seq",
+        "type": "tinyint",
+        "nullable": false,
+        "primary": false
+      },
+      "category_id": {
+        "name": "category_id",
+        "type": "smallint",
+        "nullable": true,
+        "primary": false
+      },
+      "item_id": {
+        "name": "item_id",
+        "type": "int",
+        "nullable": true,
+        "primary": false
+      },
+      "created_at": {
+        "name": "created_at",
+        "type": "datetime",
+        "nullable": true,
+        "primary": false
+      },
+      "updated_at": {
+        "name": "updated_at",
+        "type": "datetime",
+        "nullable": true,
+        "primary": false
+      }
+    },
+    "synchronize": false
+  },
+  {
+    "name": "dandorak_kakao_order_mutations",
+    "tableName": "dandorak_kakao_order_mutations",
+    "columns": {
+      "request_id": {
+        "name": "request_id",
+        "type": "varchar",
+        "nullable": false,
+        "primary": true,
+        "length": 64
+      },
+      "payload_hash": {
+        "name": "payload_hash",
+        "type": "char",
+        "nullable": false,
+        "primary": false,
+        "length": 64
+      },
+      "result_json": {
+        "name": "result_json",
+        "type": "longtext",
+        "nullable": false,
+        "primary": false
+      },
+      "created_at": {
+        "name": "created_at",
+        "type": "datetime",
+        "nullable": false,
+        "primary": false
+      }
+    },
+    "synchronize": false
+  },
+  {
+    "name": "dandorak_kakao_quote_requests",
+    "tableName": "dandorak_kakao_quote_requests",
+    "columns": {
+      "request_id": {
+        "name": "request_id",
+        "type": "varchar",
+        "nullable": false,
+        "primary": true,
+        "length": 64
+      },
+      "payload_hash": {
+        "name": "payload_hash",
+        "type": "char",
+        "nullable": false,
+        "primary": false,
+        "length": 64
+      },
+      "original_title": {
+        "name": "original_title",
+        "type": "varchar",
+        "nullable": false,
+        "primary": false,
+        "length": 90
+      },
+      "approved_by": {
+        "name": "approved_by",
+        "type": "varchar",
+        "nullable": false,
+        "primary": false,
+        "length": 80
+      },
+      "order_id": {
+        "name": "order_id",
+        "type": "bigint",
+        "nullable": true,
+        "primary": false
+      },
+      "quote_id": {
+        "name": "quote_id",
+        "type": "bigint",
+        "nullable": true,
+        "primary": false
+      },
+      "is_provisional": {
+        "name": "is_provisional",
+        "type": "tinyint",
+        "nullable": false,
+        "primary": false
+      },
+      "state": {
+        "name": "state",
+        "type": "varchar",
+        "nullable": false,
+        "primary": false,
+        "length": 16
+      },
+      "created_at": {
+        "name": "created_at",
+        "type": "datetime",
+        "nullable": false,
+        "primary": false
+      }
+    },
+    "synchronize": false
+  },
+  {
+    "name": "dandorak_ledger",
+    "tableName": "dandorak_ledger",
+    "columns": {
+      "id": {
+        "name": "id",
+        "type": "bigint",
+        "nullable": false,
+        "primary": true,
+        "generated": "increment"
+      },
+      "ledger_key": {
+        "name": "ledger_key",
+        "type": "varchar",
+        "nullable": false,
+        "primary": false,
+        "length": 30
+      },
+      "order_id": {
+        "name": "order_id",
+        "type": "bigint",
+        "nullable": true,
+        "primary": false
+      },
+      "previous_balance": {
+        "name": "previous_balance",
+        "type": "bigint",
+        "nullable": false,
+        "primary": false
+      },
+      "order_amount": {
+        "name": "order_amount",
+        "type": "bigint",
+        "nullable": false,
+        "primary": false
+      },
+      "payment_amount": {
+        "name": "payment_amount",
+        "type": "bigint",
+        "nullable": false,
+        "primary": false
+      },
+      "payment_date": {
+        "name": "payment_date",
+        "type": "date",
+        "nullable": true,
+        "primary": false
+      },
+      "adjustment_amount": {
+        "name": "adjustment_amount",
+        "type": "bigint",
+        "nullable": false,
+        "primary": false
+      },
+      "current_balance": {
+        "name": "current_balance",
+        "type": "bigint",
+        "nullable": false,
+        "primary": false
+      },
+      "memo": {
+        "name": "memo",
+        "type": "text",
+        "nullable": true,
+        "primary": false
+      },
+      "created_at": {
+        "name": "created_at",
+        "type": "datetime",
+        "nullable": false,
+        "primary": false
+      },
+      "updated_at": {
+        "name": "updated_at",
+        "type": "datetime",
+        "nullable": false,
+        "primary": false
+      }
+    },
+    "synchronize": false
+  },
+  {
+    "name": "dandorak_order_detail",
+    "tableName": "dandorak_order_detail",
+    "columns": {
+      "id": {
+        "name": "id",
+        "type": "bigint",
+        "nullable": false,
+        "primary": true,
+        "generated": "increment"
+      },
+      "header_id": {
+        "name": "header_id",
+        "type": "bigint",
+        "nullable": true,
+        "primary": false
+      },
+      "item_id": {
+        "name": "item_id",
+        "type": "int",
+        "nullable": true,
+        "primary": false
+      },
+      "menu_name": {
+        "name": "menu_name",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 48
+      },
+      "quantity": {
+        "name": "quantity",
+        "type": "smallint",
+        "nullable": true,
+        "primary": false
+      },
+      "unit_price": {
+        "name": "unit_price",
+        "type": "mediumint",
+        "nullable": true,
+        "primary": false
+      },
+      "created_at": {
+        "name": "created_at",
+        "type": "datetime",
+        "nullable": true,
+        "primary": false
+      },
+      "updated_at": {
+        "name": "updated_at",
+        "type": "datetime",
+        "nullable": true,
+        "primary": false
+      }
+    },
+    "synchronize": false
+  },
+  {
+    "name": "dandorak_order_header",
+    "tableName": "dandorak_order_header",
+    "columns": {
+      "id": {
+        "name": "id",
+        "type": "bigint",
+        "nullable": false,
+        "primary": true,
+        "generated": "increment"
+      },
+      "phone": {
+        "name": "phone",
+        "type": "varchar",
+        "nullable": false,
+        "primary": false,
+        "length": 32
+      },
+      "title": {
+        "name": "title",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 255
+      },
+      "address": {
+        "name": "address",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 128
+      },
+      "roadAddress": {
+        "name": "roadAddress",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 128
+      },
+      "detailedAddress": {
+        "name": "detailedAddress",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 255
+      },
+      "latitude": {
+        "name": "latitude",
+        "type": "double",
+        "nullable": true,
+        "primary": false
+      },
+      "longitude": {
+        "name": "longitude",
+        "type": "double",
+        "nullable": true,
+        "primary": false
+      },
+      "remarks": {
+        "name": "remarks",
+        "type": "text",
+        "nullable": true,
+        "primary": false
+      },
+      "sender": {
+        "name": "sender",
+        "type": "tinyint",
+        "nullable": true,
+        "primary": false
+      },
+      "receiver": {
+        "name": "receiver",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 16
+      },
+      "depart_time": {
+        "name": "depart_time",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 4
+      },
+      "product_count": {
+        "name": "product_count",
+        "type": "smallint",
+        "nullable": true,
+        "primary": false
+      },
+      "order_date": {
+        "name": "order_date",
+        "type": "datetime",
+        "nullable": true,
+        "primary": false
+      },
+      "idx": {
+        "name": "idx",
+        "type": "smallint",
+        "nullable": true,
+        "primary": false
+      },
+      "complete_flag": {
+        "name": "complete_flag",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 1
+      },
+      "office_payment_yn": {
+        "name": "office_payment_yn",
+        "type": "tinyint",
+        "nullable": false,
+        "primary": false
+      },
+      "printed": {
+        "name": "printed",
+        "type": "tinyint",
+        "nullable": true,
+        "primary": false
+      },
+      "created_at": {
+        "name": "created_at",
+        "type": "timestamp",
+        "nullable": true,
+        "primary": false
+      },
+      "updated_at": {
+        "name": "updated_at",
+        "type": "timestamp",
+        "nullable": true,
+        "primary": false
+      },
+      "created_by": {
+        "name": "created_by",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 50
+      },
+      "updated_by": {
+        "name": "updated_by",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 50
+      },
+      "cancel_yn": {
+        "name": "cancel_yn",
+        "type": "int",
+        "nullable": false,
+        "primary": false
+      },
+      "province": {
+        "name": "province",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 50
+      },
+      "district": {
+        "name": "district",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 50
+      },
+      "receiver_phone": {
+        "name": "receiver_phone",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 30
+      },
+      "last_modified_at": {
+        "name": "last_modified_at",
+        "type": "timestamp",
+        "nullable": true,
+        "primary": false
+      },
+      "channel_nickname": {
+        "name": "channel_nickname",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 20
+      },
+      "notify_status": {
+        "name": "notify_status",
+        "type": "tinyint",
+        "nullable": false,
+        "primary": false,
+        "unsigned": true
+      },
+      "notify_type": {
+        "name": "notify_type",
+        "type": "tinyint",
+        "nullable": false,
+        "primary": false,
+        "unsigned": true
+      },
+      "pickup_ready_at": {
+        "name": "pickup_ready_at",
+        "type": "datetime",
+        "nullable": true,
+        "primary": false
+      },
+      "pickup_schedule_type": {
+        "name": "pickup_schedule_type",
+        "type": "enum",
+        "nullable": true,
+        "primary": false,
+        "enum": [
+          "timed",
+          "next_morning"
+        ]
+      }
+    },
+    "synchronize": false
+  },
+  {
+    "name": "dandorak_payment_order_map",
+    "tableName": "dandorak_payment_order_map",
+    "columns": {
+      "id": {
+        "name": "id",
+        "type": "bigint",
+        "nullable": false,
+        "primary": true,
+        "generated": "increment"
+      },
+      "group_id": {
+        "name": "group_id",
+        "type": "int",
+        "nullable": false,
+        "primary": false
+      },
+      "quote_id": {
+        "name": "quote_id",
+        "type": "bigint",
+        "nullable": true,
+        "primary": false
+      },
+      "card_id": {
+        "name": "card_id",
+        "type": "bigint",
+        "nullable": true,
+        "primary": false
+      },
+      "tax_id": {
+        "name": "tax_id",
+        "type": "bigint",
+        "nullable": true,
+        "primary": false
+      },
+      "remain_id": {
+        "name": "remain_id",
+        "type": "int",
+        "nullable": true,
+        "primary": false
+      },
+      "amount": {
+        "name": "amount",
+        "type": "decimal",
+        "nullable": false,
+        "primary": false,
+        "precision": 15,
+        "scale": 2
+      },
+      "created_at": {
+        "name": "created_at",
+        "type": "datetime",
+        "nullable": true,
+        "primary": false
+      },
+      "updated_at": {
+        "name": "updated_at",
+        "type": "datetime",
+        "nullable": true,
+        "primary": false
+      }
+    },
+    "synchronize": false
+  },
+  {
+    "name": "dandorak_quote_detail",
+    "tableName": "dandorak_quote_detail",
+    "columns": {
+      "id": {
+        "name": "id",
+        "type": "bigint",
+        "nullable": false,
+        "primary": true,
+        "generated": "increment"
+      },
+      "quote_header_id": {
+        "name": "quote_header_id",
+        "type": "bigint",
+        "nullable": false,
+        "primary": false
+      },
+      "sort_order": {
+        "name": "sort_order",
+        "type": "smallint",
+        "nullable": true,
+        "primary": false
+      },
+      "menu_name": {
+        "name": "menu_name",
+        "type": "varchar",
+        "nullable": false,
+        "primary": false,
+        "length": 100
+      },
+      "quantity": {
+        "name": "quantity",
+        "type": "int",
+        "nullable": false,
+        "primary": false
+      },
+      "unit_price": {
+        "name": "unit_price",
+        "type": "int",
+        "nullable": false,
+        "primary": false
+      },
+      "line_amount": {
+        "name": "line_amount",
+        "type": "int",
+        "nullable": false,
+        "primary": false
+      },
+      "memo": {
+        "name": "memo",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 255
+      },
+      "created_at": {
+        "name": "created_at",
+        "type": "datetime",
+        "nullable": true,
+        "primary": false
+      },
+      "updated_at": {
+        "name": "updated_at",
+        "type": "datetime",
+        "nullable": true,
+        "primary": false
+      }
+    },
+    "synchronize": false
+  },
+  {
+    "name": "dandorak_quote_header",
+    "tableName": "dandorak_quote_header",
+    "columns": {
+      "id": {
+        "name": "id",
+        "type": "bigint",
+        "nullable": false,
+        "primary": true,
+        "generated": "increment"
+      },
+      "order_header_id": {
+        "name": "order_header_id",
+        "type": "bigint",
+        "nullable": false,
+        "primary": false
+      },
+      "title": {
+        "name": "title",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 100
+      },
+      "client_name": {
+        "name": "client_name",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 100
+      },
+      "phone": {
+        "name": "phone",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 32
+      },
+      "address": {
+        "name": "address",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 255
+      },
+      "total_amount": {
+        "name": "total_amount",
+        "type": "int",
+        "nullable": false,
+        "primary": false
+      },
+      "discount_amount": {
+        "name": "discount_amount",
+        "type": "int",
+        "nullable": false,
+        "primary": false
+      },
+      "final_amount": {
+        "name": "final_amount",
+        "type": "int",
+        "nullable": false,
+        "primary": false
+      },
+      "status": {
+        "name": "status",
+        "type": "enum",
+        "nullable": false,
+        "primary": false,
+        "enum": [
+          "complete_auto",
+          "complete_manual",
+          "partially_complete",
+          "initial"
+        ]
+      },
+      "split_group_no": {
+        "name": "split_group_no",
+        "type": "int",
+        "nullable": true,
+        "primary": false
+      },
+      "split_label": {
+        "name": "split_label",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 50
+      },
+      "memo": {
+        "name": "memo",
+        "type": "text",
+        "nullable": true,
+        "primary": false
+      },
+      "created_at": {
+        "name": "created_at",
+        "type": "datetime",
+        "nullable": true,
+        "primary": false
+      },
+      "updated_at": {
+        "name": "updated_at",
+        "type": "datetime",
+        "nullable": true,
+        "primary": false
+      },
+      "is_edited": {
+        "name": "is_edited",
+        "type": "tinyint",
+        "nullable": false,
+        "primary": false
+      },
+      "first_edited_at": {
+        "name": "first_edited_at",
+        "type": "datetime",
+        "nullable": true,
+        "primary": false
+      },
+      "last_edited_at": {
+        "name": "last_edited_at",
+        "type": "datetime",
+        "nullable": true,
+        "primary": false
+      }
+    },
+    "synchronize": false
+  },
+  {
+    "name": "dandorak_schedule",
+    "tableName": "dandorak_schedule",
+    "columns": {
+      "id": {
+        "name": "id",
+        "type": "int",
+        "nullable": false,
+        "primary": true,
+        "generated": "increment"
+      },
+      "employee_id": {
+        "name": "employee_id",
+        "type": "smallint",
+        "nullable": false,
+        "primary": false
+      },
+      "date": {
+        "name": "date",
+        "type": "date",
+        "nullable": false,
+        "primary": false
+      },
+      "role": {
+        "name": "role",
+        "type": "tinyint",
+        "nullable": false,
+        "primary": false
+      },
+      "created_at": {
+        "name": "created_at",
+        "type": "datetime",
+        "nullable": true,
+        "primary": false
+      },
+      "updated_at": {
+        "name": "updated_at",
+        "type": "datetime",
+        "nullable": true,
+        "primary": false
+      }
+    },
+    "synchronize": false
+  },
+  {
+    "name": "dandorak_sender",
+    "tableName": "dandorak_sender",
+    "columns": {
+      "id": {
+        "name": "id",
+        "type": "tinyint",
+        "nullable": false,
+        "primary": true,
+        "generated": "increment"
+      },
+      "name": {
+        "name": "name",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 2
+      },
+      "phone": {
+        "name": "phone",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 11
+      },
+      "created_at": {
+        "name": "created_at",
+        "type": "datetime",
+        "nullable": true,
+        "primary": false
+      },
+      "updated_at": {
+        "name": "updated_at",
+        "type": "datetime",
+        "nullable": true,
+        "primary": false
+      }
+    },
+    "synchronize": false
+  },
+  {
+    "name": "district_master",
+    "tableName": "district_master",
+    "columns": {
+      "id": {
+        "name": "id",
+        "type": "bigint",
+        "nullable": false,
+        "primary": true,
+        "unsigned": true,
+        "generated": "increment"
+      },
+      "province": {
+        "name": "province",
+        "type": "varchar",
+        "nullable": false,
+        "primary": false,
+        "length": 50
+      },
+      "district": {
+        "name": "district",
+        "type": "varchar",
+        "nullable": false,
+        "primary": false,
+        "length": 50
+      },
+      "minimum_order_amount": {
+        "name": "minimum_order_amount",
+        "type": "int",
+        "nullable": false,
+        "primary": false,
+        "unsigned": true
+      },
+      "delivery_fee": {
+        "name": "delivery_fee",
+        "type": "int",
+        "nullable": false,
+        "primary": false,
+        "unsigned": true
+      },
+      "created_at": {
+        "name": "created_at",
+        "type": "datetime",
+        "nullable": false,
+        "primary": false
+      },
+      "updated_at": {
+        "name": "updated_at",
+        "type": "datetime",
+        "nullable": false,
+        "primary": false
+      }
+    },
+    "synchronize": false
+  },
+  {
+    "name": "marketing_master",
+    "tableName": "marketing_master",
+    "columns": {
+      "id": {
+        "name": "id",
+        "type": "bigint",
+        "nullable": false,
+        "primary": true,
+        "unsigned": true,
+        "generated": "increment"
+      },
+      "type": {
+        "name": "type",
+        "type": "tinyint",
+        "nullable": false,
+        "primary": false
+      },
+      "q_id": {
+        "name": "q_id",
+        "type": "varchar",
+        "nullable": false,
+        "primary": false,
+        "length": 50
+      },
+      "q_ctxt": {
+        "name": "q_ctxt",
+        "type": "varchar",
+        "nullable": false,
+        "primary": false,
+        "length": 255
+      },
+      "a_id": {
+        "name": "a_id",
+        "type": "varchar",
+        "nullable": false,
+        "primary": false,
+        "length": 50
+      },
+      "a_ctxt": {
+        "name": "a_ctxt",
+        "type": "varchar",
+        "nullable": false,
+        "primary": false,
+        "length": 255
+      },
+      "created_at": {
+        "name": "created_at",
+        "type": "datetime",
+        "nullable": false,
+        "primary": false
+      },
+      "updated_at": {
+        "name": "updated_at",
+        "type": "datetime",
+        "nullable": false,
+        "primary": false
+      }
+    },
+    "synchronize": false
+  },
+  {
+    "name": "marketing_result",
+    "tableName": "marketing_result",
+    "columns": {
+      "id": {
+        "name": "id",
+        "type": "bigint",
+        "nullable": false,
+        "primary": true,
+        "unsigned": true,
+        "generated": "increment"
+      },
+      "order_id": {
+        "name": "order_id",
+        "type": "bigint",
+        "nullable": false,
+        "primary": false,
+        "unsigned": true
+      },
+      "q_id": {
+        "name": "q_id",
+        "type": "varchar",
+        "nullable": false,
+        "primary": false,
+        "length": 50
+      },
+      "a_id": {
+        "name": "a_id",
+        "type": "varchar",
+        "nullable": false,
+        "primary": false,
+        "length": 50
+      },
+      "comment": {
+        "name": "comment",
+        "type": "text",
+        "nullable": true,
+        "primary": false
+      },
+      "created_at": {
+        "name": "created_at",
+        "type": "datetime",
+        "nullable": false,
+        "primary": false
+      },
+      "updated_at": {
+        "name": "updated_at",
+        "type": "datetime",
+        "nullable": false,
+        "primary": false
+      }
+    },
+    "synchronize": false
+  },
+  {
+    "name": "order_availability",
+    "tableName": "order_availability",
+    "columns": {
+      "order_date": {
+        "name": "order_date",
+        "type": "date",
+        "nullable": false,
+        "primary": true
+      },
+      "time_slot": {
+        "name": "time_slot",
+        "type": "enum",
+        "nullable": false,
+        "primary": true,
+        "enum": [
+          "lunch",
+          "afternoon"
+        ]
+      },
+      "status": {
+        "name": "status",
+        "type": "enum",
+        "nullable": false,
+        "primary": false,
+        "enum": [
+          "smooth",
+          "busy",
+          "closed"
+        ]
+      },
+      "manual_yn": {
+        "name": "manual_yn",
+        "type": "tinyint",
+        "nullable": false,
+        "primary": false
+      },
+      "created_at": {
+        "name": "created_at",
+        "type": "timestamp",
+        "nullable": false,
+        "primary": false
+      },
+      "created_by": {
+        "name": "created_by",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 100
+      },
+      "updated_at": {
+        "name": "updated_at",
+        "type": "timestamp",
+        "nullable": false,
+        "primary": false
+      },
+      "updated_by": {
+        "name": "updated_by",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 100
+      }
+    },
+    "synchronize": false
+  },
+  {
+    "name": "order_payment_request",
+    "tableName": "order_payment_request",
+    "columns": {
+      "id": {
+        "name": "id",
+        "type": "bigint",
+        "nullable": false,
+        "primary": true,
+        "unsigned": true,
+        "generated": "increment"
+      },
+      "order_id": {
+        "name": "order_id",
+        "type": "bigint",
+        "nullable": false,
+        "primary": false,
+        "unsigned": true
+      },
+      "payment_method": {
+        "name": "payment_method",
+        "type": "enum",
+        "nullable": false,
+        "primary": false,
+        "enum": [
+          "CARD_ONLINE",
+          "CARD_ONSITE",
+          "CASH",
+          "BANK_TRANSFER",
+          "MIXED",
+          "OTHER"
+        ]
+      },
+      "receipt_type": {
+        "name": "receipt_type",
+        "type": "enum",
+        "nullable": false,
+        "primary": false,
+        "enum": [
+          "NONE",
+          "CASH_RECEIPT",
+          "TAX_INVOICE"
+        ]
+      },
+      "cash_receipt_purpose": {
+        "name": "cash_receipt_purpose",
+        "type": "enum",
+        "nullable": true,
+        "primary": false,
+        "enum": [
+          "INCOME_DEDUCTION",
+          "EXPENSE_PROOF"
+        ]
+      },
+      "receipt_identifier_type": {
+        "name": "receipt_identifier_type",
+        "type": "enum",
+        "nullable": true,
+        "primary": false,
+        "enum": [
+          "PHONE",
+          "RESIDENT_NO",
+          "BUSINESS_NO",
+          "OTHER"
+        ]
+      },
+      "receipt_identifier": {
+        "name": "receipt_identifier",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 100
+      },
+      "card_number_encrypted": {
+        "name": "card_number_encrypted",
+        "type": "text",
+        "nullable": true,
+        "primary": false,
+        "select": false
+      },
+      "card_expiry_month": {
+        "name": "card_expiry_month",
+        "type": "tinyint",
+        "nullable": true,
+        "primary": false,
+        "unsigned": true
+      },
+      "card_expiry_year": {
+        "name": "card_expiry_year",
+        "type": "smallint",
+        "nullable": true,
+        "primary": false,
+        "unsigned": true
+      },
+      "card_holder_name": {
+        "name": "card_holder_name",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 100
+      },
+      "tax_invoice_business_number": {
+        "name": "tax_invoice_business_number",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 50
+      },
+      "tax_invoice_company_name": {
+        "name": "tax_invoice_company_name",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 255
+      },
+      "tax_invoice_ceo_name": {
+        "name": "tax_invoice_ceo_name",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 100
+      },
+      "tax_invoice_address": {
+        "name": "tax_invoice_address",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 500
+      },
+      "tax_invoice_business_type": {
+        "name": "tax_invoice_business_type",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 100
+      },
+      "tax_invoice_business_item": {
+        "name": "tax_invoice_business_item",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 100
+      },
+      "tax_invoice_email": {
+        "name": "tax_invoice_email",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 255
+      },
+      "payment_memo": {
+        "name": "payment_memo",
+        "type": "text",
+        "nullable": true,
+        "primary": false
+      },
+      "created_at": {
+        "name": "created_at",
+        "type": "datetime",
+        "nullable": false,
+        "primary": false
+      },
+      "updated_at": {
+        "name": "updated_at",
+        "type": "datetime",
+        "nullable": false,
+        "primary": false
+      },
+      "requested_at": {
+        "name": "requested_at",
+        "type": "datetime",
+        "nullable": true,
+        "primary": false
+      },
+      "completed_yn": {
+        "name": "completed_yn",
+        "type": "tinyint",
+        "nullable": false,
+        "primary": false
+      },
+      "tax_completed_yn": {
+        "name": "tax_completed_yn",
+        "type": "tinyint",
+        "nullable": false,
+        "primary": false
+      }
+    },
+    "synchronize": false
+  },
+  {
+    "name": "push_jobs",
+    "tableName": "push_jobs",
+    "columns": {
+      "id": {
+        "name": "id",
+        "type": "bigint",
+        "nullable": false,
+        "primary": true,
+        "unsigned": true,
+        "generated": "increment"
+      },
+      "rule_id": {
+        "name": "rule_id",
+        "type": "bigint",
+        "nullable": true,
+        "primary": false,
+        "unsigned": true
+      },
+      "template_id": {
+        "name": "template_id",
+        "type": "bigint",
+        "nullable": true,
+        "primary": false,
+        "unsigned": true
+      },
+      "target_type": {
+        "name": "target_type",
+        "type": "enum",
+        "nullable": false,
+        "primary": false,
+        "enum": [
+          "CUSTOMER",
+          "ADMIN",
+          "LEDGER_USER"
+        ]
+      },
+      "target_key": {
+        "name": "target_key",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 32
+      },
+      "reference_type": {
+        "name": "reference_type",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 50
+      },
+      "reference_id": {
+        "name": "reference_id",
+        "type": "bigint",
+        "nullable": true,
+        "primary": false
+      },
+      "order_id": {
+        "name": "order_id",
+        "type": "bigint",
+        "nullable": true,
+        "primary": false
+      },
+      "title": {
+        "name": "title",
+        "type": "varchar",
+        "nullable": false,
+        "primary": false,
+        "length": 255
+      },
+      "body": {
+        "name": "body",
+        "type": "text",
+        "nullable": false,
+        "primary": false
+      },
+      "target_url": {
+        "name": "target_url",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 500
+      },
+      "payload_json": {
+        "name": "payload_json",
+        "type": "json",
+        "nullable": true,
+        "primary": false
+      },
+      "scheduled_at": {
+        "name": "scheduled_at",
+        "type": "datetime",
+        "nullable": false,
+        "primary": false
+      },
+      "status": {
+        "name": "status",
+        "type": "enum",
+        "nullable": false,
+        "primary": false,
+        "enum": [
+          "READY",
+          "LOCKED",
+          "DONE",
+          "FAILED",
+          "CANCELLED"
+        ]
+      },
+      "dedup_key": {
+        "name": "dedup_key",
+        "type": "varchar",
+        "nullable": false,
+        "primary": false,
+        "length": 255
+      },
+      "attempt_count": {
+        "name": "attempt_count",
+        "type": "int",
+        "nullable": false,
+        "primary": false,
+        "unsigned": true
+      },
+      "locked_at": {
+        "name": "locked_at",
+        "type": "datetime",
+        "nullable": true,
+        "primary": false
+      },
+      "worker_id": {
+        "name": "worker_id",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 100
+      },
+      "sent_at": {
+        "name": "sent_at",
+        "type": "datetime",
+        "nullable": true,
+        "primary": false
+      },
+      "last_error": {
+        "name": "last_error",
+        "type": "text",
+        "nullable": true,
+        "primary": false
+      },
+      "created_at": {
+        "name": "created_at",
+        "type": "datetime",
+        "nullable": false,
+        "primary": false
+      },
+      "updated_at": {
+        "name": "updated_at",
+        "type": "datetime",
+        "nullable": false,
+        "primary": false
+      }
+    },
+    "synchronize": false
+  },
+  {
+    "name": "push_message_logs",
+    "tableName": "push_message_logs",
+    "columns": {
+      "id": {
+        "name": "id",
+        "type": "bigint",
+        "nullable": false,
+        "primary": true,
+        "unsigned": true,
+        "generated": "increment"
+      },
+      "push_job_id": {
+        "name": "push_job_id",
+        "type": "bigint",
+        "nullable": false,
+        "primary": false,
+        "unsigned": true
+      },
+      "subscription_id": {
+        "name": "subscription_id",
+        "type": "bigint",
+        "nullable": false,
+        "primary": false,
+        "unsigned": true
+      },
+      "status": {
+        "name": "status",
+        "type": "enum",
+        "nullable": false,
+        "primary": false,
+        "enum": [
+          "SENT",
+          "FAILED",
+          "EXPIRED"
+        ]
+      },
+      "http_status": {
+        "name": "http_status",
+        "type": "int",
+        "nullable": true,
+        "primary": false
+      },
+      "fcm_error_code": {
+        "name": "fcm_error_code",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 100
+      },
+      "error_message": {
+        "name": "error_message",
+        "type": "text",
+        "nullable": true,
+        "primary": false
+      },
+      "sent_at": {
+        "name": "sent_at",
+        "type": "datetime",
+        "nullable": true,
+        "primary": false
+      },
+      "created_at": {
+        "name": "created_at",
+        "type": "datetime",
+        "nullable": false,
+        "primary": false
+      }
+    },
+    "synchronize": false
+  },
+  {
+    "name": "push_rules",
+    "tableName": "push_rules",
+    "columns": {
+      "id": {
+        "name": "id",
+        "type": "bigint",
+        "nullable": false,
+        "primary": true,
+        "unsigned": true,
+        "generated": "increment"
+      },
+      "rule_code": {
+        "name": "rule_code",
+        "type": "varchar",
+        "nullable": false,
+        "primary": false,
+        "length": 100
+      },
+      "template_id": {
+        "name": "template_id",
+        "type": "bigint",
+        "nullable": false,
+        "primary": false,
+        "unsigned": true
+      },
+      "target_type": {
+        "name": "target_type",
+        "type": "enum",
+        "nullable": false,
+        "primary": false,
+        "enum": [
+          "CUSTOMER",
+          "ADMIN",
+          "LEDGER_USER"
+        ]
+      },
+      "trigger_type": {
+        "name": "trigger_type",
+        "type": "enum",
+        "nullable": false,
+        "primary": false,
+        "enum": [
+          "EVENT",
+          "SCHEDULE"
+        ]
+      },
+      "trigger_key": {
+        "name": "trigger_key",
+        "type": "varchar",
+        "nullable": false,
+        "primary": false,
+        "length": 100
+      },
+      "config_json": {
+        "name": "config_json",
+        "type": "json",
+        "nullable": true,
+        "primary": false
+      },
+      "enabled_yn": {
+        "name": "enabled_yn",
+        "type": "tinyint",
+        "nullable": false,
+        "primary": false
+      },
+      "created_at": {
+        "name": "created_at",
+        "type": "datetime",
+        "nullable": false,
+        "primary": false
+      },
+      "updated_at": {
+        "name": "updated_at",
+        "type": "datetime",
+        "nullable": false,
+        "primary": false
+      }
+    },
+    "synchronize": false
+  },
+  {
+    "name": "push_subscriptions",
+    "tableName": "push_subscriptions",
+    "columns": {
+      "id": {
+        "name": "id",
+        "type": "bigint",
+        "nullable": false,
+        "primary": true,
+        "unsigned": true,
+        "generated": "increment"
+      },
+      "user_key": {
+        "name": "user_key",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 32
+      },
+      "last_user_type": {
+        "name": "last_user_type",
+        "type": "enum",
+        "nullable": true,
+        "primary": false,
+        "enum": [
+          "CUSTOMER",
+          "REGULAR_CUSTOMER",
+          "ADMIN",
+          "SUPER_ADMIN"
+        ]
+      },
+      "admin_device_yn": {
+        "name": "admin_device_yn",
+        "type": "tinyint",
+        "nullable": false,
+        "primary": false
+      },
+      "admin_registered_at": {
+        "name": "admin_registered_at",
+        "type": "datetime",
+        "nullable": true,
+        "primary": false
+      },
+      "device_fingerprint": {
+        "name": "device_fingerprint",
+        "type": "varchar",
+        "nullable": false,
+        "primary": false,
+        "length": 255
+      },
+      "fcm_token": {
+        "name": "fcm_token",
+        "type": "text",
+        "nullable": false,
+        "primary": false,
+        "select": false
+      },
+      "browser": {
+        "name": "browser",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 100
+      },
+      "platform": {
+        "name": "platform",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 100
+      },
+      "user_agent": {
+        "name": "user_agent",
+        "type": "text",
+        "nullable": true,
+        "primary": false
+      },
+      "locale": {
+        "name": "locale",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 20
+      },
+      "enabled_yn": {
+        "name": "enabled_yn",
+        "type": "tinyint",
+        "nullable": false,
+        "primary": false
+      },
+      "last_seen_at": {
+        "name": "last_seen_at",
+        "type": "datetime",
+        "nullable": true,
+        "primary": false
+      },
+      "created_at": {
+        "name": "created_at",
+        "type": "datetime",
+        "nullable": false,
+        "primary": false
+      },
+      "updated_at": {
+        "name": "updated_at",
+        "type": "datetime",
+        "nullable": false,
+        "primary": false
+      }
+    },
+    "synchronize": false
+  },
+  {
+    "name": "push_templates",
+    "tableName": "push_templates",
+    "columns": {
+      "id": {
+        "name": "id",
+        "type": "bigint",
+        "nullable": false,
+        "primary": true,
+        "unsigned": true,
+        "generated": "increment"
+      },
+      "template_code": {
+        "name": "template_code",
+        "type": "varchar",
+        "nullable": false,
+        "primary": false,
+        "length": 100
+      },
+      "title_template": {
+        "name": "title_template",
+        "type": "varchar",
+        "nullable": false,
+        "primary": false,
+        "length": 255
+      },
+      "body_template": {
+        "name": "body_template",
+        "type": "text",
+        "nullable": false,
+        "primary": false
+      },
+      "target_url_template": {
+        "name": "target_url_template",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 500
+      },
+      "variables_json": {
+        "name": "variables_json",
+        "type": "json",
+        "nullable": true,
+        "primary": false
+      },
+      "enabled_yn": {
+        "name": "enabled_yn",
+        "type": "tinyint",
+        "nullable": false,
+        "primary": false
+      },
+      "created_at": {
+        "name": "created_at",
+        "type": "datetime",
+        "nullable": false,
+        "primary": false
+      },
+      "updated_at": {
+        "name": "updated_at",
+        "type": "datetime",
+        "nullable": false,
+        "primary": false
+      }
+    },
+    "synchronize": false
+  },
+  {
+    "name": "settle_remained",
+    "tableName": "settle_remained",
+    "columns": {
+      "id": {
+        "name": "id",
+        "type": "int",
+        "nullable": false,
+        "primary": true,
+        "generated": "increment"
+      },
+      "source_table": {
+        "name": "source_table",
+        "type": "enum",
+        "nullable": false,
+        "primary": false,
+        "enum": [
+          "quote",
+          "card",
+          "tax"
+        ]
+      },
+      "source_id": {
+        "name": "source_id",
+        "type": "int",
+        "nullable": true,
+        "primary": false
+      },
+      "amount": {
+        "name": "amount",
+        "type": "decimal",
+        "nullable": true,
+        "primary": false,
+        "precision": 15,
+        "scale": 2
+      },
+      "status": {
+        "name": "status",
+        "type": "enum",
+        "nullable": true,
+        "primary": false,
+        "enum": [
+          "complete",
+          "uncomplete"
+        ]
+      },
+      "memo": {
+        "name": "memo",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 255
+      },
+      "created_at": {
+        "name": "created_at",
+        "type": "datetime",
+        "nullable": true,
+        "primary": false
+      },
+      "updated_at": {
+        "name": "updated_at",
+        "type": "datetime",
+        "nullable": true,
+        "primary": false
+      }
+    },
+    "synchronize": false
+  },
+  {
+    "name": "sp_api_collection",
+    "tableName": "sp_api_collection",
+    "columns": {
+      "id": {
+        "name": "id",
+        "type": "bigint",
+        "nullable": false,
+        "primary": true,
+        "generated": "increment"
+      },
+      "business_id": {
+        "name": "business_id",
+        "type": "bigint",
+        "nullable": false,
+        "primary": false
+      },
+      "period_id": {
+        "name": "period_id",
+        "type": "bigint",
+        "nullable": true,
+        "primary": false
+      },
+      "source": {
+        "name": "source",
+        "type": "varchar",
+        "nullable": false,
+        "primary": false,
+        "length": 50
+      },
+      "report_key": {
+        "name": "report_key",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 150
+      },
+      "endpoint": {
+        "name": "endpoint",
+        "type": "varchar",
+        "nullable": false,
+        "primary": false,
+        "length": 1000
+      },
+      "request_method": {
+        "name": "request_method",
+        "type": "varchar",
+        "nullable": false,
+        "primary": false,
+        "length": 10
+      },
+      "request_params": {
+        "name": "request_params",
+        "type": "json",
+        "nullable": true,
+        "primary": false
+      },
+      "request_headers": {
+        "name": "request_headers",
+        "type": "json",
+        "nullable": true,
+        "primary": false,
+        "select": false
+      },
+      "response_body": {
+        "name": "response_body",
+        "type": "json",
+        "nullable": true,
+        "primary": false,
+        "select": false
+      },
+      "http_status": {
+        "name": "http_status",
+        "type": "int",
+        "nullable": true,
+        "primary": false
+      },
+      "parse_status": {
+        "name": "parse_status",
+        "type": "enum",
+        "nullable": false,
+        "primary": false,
+        "enum": [
+          "pending",
+          "success",
+          "failed",
+          "partial"
+        ]
+      },
+      "parse_message": {
+        "name": "parse_message",
+        "type": "text",
+        "nullable": true,
+        "primary": false
+      },
+      "collected_at": {
+        "name": "collected_at",
+        "type": "datetime",
+        "nullable": false,
+        "primary": false
+      }
+    },
+    "synchronize": false
+  },
+  {
+    "name": "sp_business",
+    "tableName": "sp_business",
+    "columns": {
+      "id": {
+        "name": "id",
+        "type": "bigint",
+        "nullable": false,
+        "primary": true,
+        "generated": "increment"
+      },
+      "place_id": {
+        "name": "place_id",
+        "type": "bigint",
+        "nullable": false,
+        "primary": false
+      },
+      "booking_business_id": {
+        "name": "booking_business_id",
+        "type": "bigint",
+        "nullable": true,
+        "primary": false
+      },
+      "smartcall_id": {
+        "name": "smartcall_id",
+        "type": "bigint",
+        "nullable": true,
+        "primary": false
+      },
+      "bizadvisor_site_id": {
+        "name": "bizadvisor_site_id",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 100
+      },
+      "business_name": {
+        "name": "business_name",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 200
+      },
+      "created_at": {
+        "name": "created_at",
+        "type": "datetime",
+        "nullable": true,
+        "primary": false
+      },
+      "updated_at": {
+        "name": "updated_at",
+        "type": "datetime",
+        "nullable": false,
+        "primary": false
+      }
+    },
+    "synchronize": false
+  },
+  {
+    "name": "sp_extension_raw_import",
+    "tableName": "sp_extension_raw_import",
+    "columns": {
+      "id": {
+        "name": "id",
+        "type": "bigint",
+        "nullable": false,
+        "primary": true,
+        "generated": "increment"
+      },
+      "capture_id": {
+        "name": "capture_id",
+        "type": "varchar",
+        "nullable": false,
+        "primary": false,
+        "length": 80
+      },
+      "source": {
+        "name": "source",
+        "type": "varchar",
+        "nullable": false,
+        "primary": false,
+        "length": 50
+      },
+      "target_type": {
+        "name": "target_type",
+        "type": "enum",
+        "nullable": false,
+        "primary": false,
+        "enum": [
+          "report",
+          "place",
+          "smartcall"
+        ]
+      },
+      "extension_version": {
+        "name": "extension_version",
+        "type": "varchar",
+        "nullable": false,
+        "primary": false,
+        "length": 50
+      },
+      "captured_at": {
+        "name": "captured_at",
+        "type": "datetime",
+        "nullable": false,
+        "primary": false
+      },
+      "received_at": {
+        "name": "received_at",
+        "type": "datetime",
+        "nullable": false,
+        "primary": false
+      },
+      "place_id": {
+        "name": "place_id",
+        "type": "varchar",
+        "nullable": false,
+        "primary": false,
+        "length": 50
+      },
+      "booking_business_id": {
+        "name": "booking_business_id",
+        "type": "varchar",
+        "nullable": false,
+        "primary": false,
+        "length": 50
+      },
+      "start_date": {
+        "name": "start_date",
+        "type": "date",
+        "nullable": false,
+        "primary": false
+      },
+      "end_date": {
+        "name": "end_date",
+        "type": "date",
+        "nullable": false,
+        "primary": false
+      },
+      "request_url": {
+        "name": "request_url",
+        "type": "varchar",
+        "nullable": false,
+        "primary": false,
+        "length": 1000
+      },
+      "request_method": {
+        "name": "request_method",
+        "type": "varchar",
+        "nullable": false,
+        "primary": false,
+        "length": 10
+      },
+      "response_status": {
+        "name": "response_status",
+        "type": "int",
+        "nullable": false,
+        "primary": false
+      },
+      "response_body_json": {
+        "name": "response_body_json",
+        "type": "json",
+        "nullable": false,
+        "primary": false
+      },
+      "payload_hash": {
+        "name": "payload_hash",
+        "type": "char",
+        "nullable": false,
+        "primary": false,
+        "length": 64
+      },
+      "parse_status": {
+        "name": "parse_status",
+        "type": "enum",
+        "nullable": false,
+        "primary": false,
+        "enum": [
+          "received",
+          "pending",
+          "parsed",
+          "parse_failed",
+          "ignored"
+        ]
+      },
+      "parse_error": {
+        "name": "parse_error",
+        "type": "text",
+        "nullable": true,
+        "primary": false
+      },
+      "created_at": {
+        "name": "created_at",
+        "type": "datetime",
+        "nullable": false,
+        "primary": false
+      },
+      "updated_at": {
+        "name": "updated_at",
+        "type": "datetime",
+        "nullable": false,
+        "primary": false
+      }
+    },
+    "synchronize": false
+  },
+  {
+    "name": "sp_metric",
+    "tableName": "sp_metric",
+    "columns": {
+      "id": {
+        "name": "id",
+        "type": "bigint",
+        "nullable": false,
+        "primary": true,
+        "generated": "increment"
+      },
+      "source": {
+        "name": "source",
+        "type": "enum",
+        "nullable": false,
+        "primary": false,
+        "enum": [
+          "place",
+          "booking",
+          "review",
+          "report",
+          "smartcall"
+        ]
+      },
+      "category": {
+        "name": "category",
+        "type": "varchar",
+        "nullable": false,
+        "primary": false,
+        "length": 100
+      },
+      "report_key": {
+        "name": "report_key",
+        "type": "varchar",
+        "nullable": false,
+        "primary": false,
+        "length": 150
+      },
+      "metric_code": {
+        "name": "metric_code",
+        "type": "varchar",
+        "nullable": false,
+        "primary": false,
+        "length": 150
+      },
+      "metric_name": {
+        "name": "metric_name",
+        "type": "varchar",
+        "nullable": false,
+        "primary": false,
+        "length": 200
+      },
+      "default_dimension": {
+        "name": "default_dimension",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 150
+      },
+      "unit": {
+        "name": "unit",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 50
+      },
+      "display_order": {
+        "name": "display_order",
+        "type": "int",
+        "nullable": false,
+        "primary": false
+      },
+      "created_at": {
+        "name": "created_at",
+        "type": "datetime",
+        "nullable": false,
+        "primary": false
+      }
+    },
+    "synchronize": false
+  },
+  {
+    "name": "sp_metric_value",
+    "tableName": "sp_metric_value",
+    "columns": {
+      "id": {
+        "name": "id",
+        "type": "bigint",
+        "nullable": false,
+        "primary": true,
+        "generated": "increment"
+      },
+      "period_id": {
+        "name": "period_id",
+        "type": "bigint",
+        "nullable": false,
+        "primary": false
+      },
+      "metric_id": {
+        "name": "metric_id",
+        "type": "bigint",
+        "nullable": false,
+        "primary": false
+      },
+      "value_scope": {
+        "name": "value_scope",
+        "type": "enum",
+        "nullable": false,
+        "primary": false,
+        "enum": [
+          "daily",
+          "period_total",
+          "dimension"
+        ]
+      },
+      "metric_date": {
+        "name": "metric_date",
+        "type": "date",
+        "nullable": true,
+        "primary": false
+      },
+      "metric_date_key": {
+        "name": "metric_date_key",
+        "type": "date",
+        "nullable": true,
+        "primary": false,
+        "insert": false,
+        "update": false
+      },
+      "segment_key": {
+        "name": "segment_key",
+        "type": "varchar",
+        "nullable": false,
+        "primary": false,
+        "length": 200
+      },
+      "dimension_name": {
+        "name": "dimension_name",
+        "type": "varchar",
+        "nullable": false,
+        "primary": false,
+        "length": 150
+      },
+      "dimension_value": {
+        "name": "dimension_value",
+        "type": "varchar",
+        "nullable": false,
+        "primary": false,
+        "length": 500
+      },
+      "dimension_key": {
+        "name": "dimension_key",
+        "type": "binary",
+        "nullable": true,
+        "primary": false,
+        "length": 32,
+        "insert": false,
+        "update": false
+      },
+      "metric_value": {
+        "name": "metric_value",
+        "type": "decimal",
+        "nullable": true,
+        "primary": false,
+        "precision": 18,
+        "scale": 4
+      },
+      "ranking": {
+        "name": "ranking",
+        "type": "int",
+        "nullable": true,
+        "primary": false
+      },
+      "created_at": {
+        "name": "created_at",
+        "type": "datetime",
+        "nullable": true,
+        "primary": false
+      },
+      "updated_at": {
+        "name": "updated_at",
+        "type": "datetime",
+        "nullable": false,
+        "primary": false
+      }
+    },
+    "synchronize": false
+  },
+  {
+    "name": "sp_period",
+    "tableName": "sp_period",
+    "columns": {
+      "id": {
+        "name": "id",
+        "type": "bigint",
+        "nullable": false,
+        "primary": true,
+        "generated": "increment"
+      },
+      "business_id": {
+        "name": "business_id",
+        "type": "bigint",
+        "nullable": false,
+        "primary": false
+      },
+      "period_type": {
+        "name": "period_type",
+        "type": "enum",
+        "nullable": false,
+        "primary": false,
+        "enum": [
+          "daily",
+          "weekly",
+          "monthly",
+          "custom"
+        ]
+      },
+      "start_date": {
+        "name": "start_date",
+        "type": "date",
+        "nullable": false,
+        "primary": false
+      },
+      "end_date": {
+        "name": "end_date",
+        "type": "date",
+        "nullable": false,
+        "primary": false
+      },
+      "collected_at": {
+        "name": "collected_at",
+        "type": "datetime",
+        "nullable": true,
+        "primary": false
+      },
+      "updated_at": {
+        "name": "updated_at",
+        "type": "datetime",
+        "nullable": false,
+        "primary": false
+      }
+    },
+    "synchronize": false
+  },
+  {
+    "name": "tax_invoice_sales",
+    "tableName": "tax_invoice_sales",
+    "columns": {
+      "id": {
+        "name": "id",
+        "type": "bigint",
+        "nullable": false,
+        "primary": true,
+        "generated": "increment"
+      },
+      "external_id": {
+        "name": "external_id",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 100
+      },
+      "write_date": {
+        "name": "write_date",
+        "type": "date",
+        "nullable": true,
+        "primary": false
+      },
+      "approval_no": {
+        "name": "approval_no",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 100
+      },
+      "issue_date": {
+        "name": "issue_date",
+        "type": "date",
+        "nullable": true,
+        "primary": false
+      },
+      "transmit_date": {
+        "name": "transmit_date",
+        "type": "date",
+        "nullable": true,
+        "primary": false
+      },
+      "supplier_biz_no": {
+        "name": "supplier_biz_no",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 20
+      },
+      "supplier_branch_no": {
+        "name": "supplier_branch_no",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 20
+      },
+      "supplier_company_name": {
+        "name": "supplier_company_name",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 255
+      },
+      "supplier_ceo_name": {
+        "name": "supplier_ceo_name",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 100
+      },
+      "supplier_address": {
+        "name": "supplier_address",
+        "type": "text",
+        "nullable": true,
+        "primary": false
+      },
+      "supplier_email": {
+        "name": "supplier_email",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 255
+      },
+      "customer_biz_no": {
+        "name": "customer_biz_no",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 20
+      },
+      "customer_branch_no": {
+        "name": "customer_branch_no",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 20
+      },
+      "customer_company_name": {
+        "name": "customer_company_name",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 255
+      },
+      "customer_ceo_name": {
+        "name": "customer_ceo_name",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 100
+      },
+      "customer_address": {
+        "name": "customer_address",
+        "type": "text",
+        "nullable": true,
+        "primary": false
+      },
+      "customer_email1": {
+        "name": "customer_email1",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 255
+      },
+      "customer_email2": {
+        "name": "customer_email2",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 255
+      },
+      "total_amount": {
+        "name": "total_amount",
+        "type": "decimal",
+        "nullable": true,
+        "primary": false,
+        "precision": 15,
+        "scale": 2
+      },
+      "supply_amount": {
+        "name": "supply_amount",
+        "type": "decimal",
+        "nullable": true,
+        "primary": false,
+        "precision": 15,
+        "scale": 2
+      },
+      "tax_amount": {
+        "name": "tax_amount",
+        "type": "decimal",
+        "nullable": true,
+        "primary": false,
+        "precision": 15,
+        "scale": 2
+      },
+      "invoice_category": {
+        "name": "invoice_category",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 100
+      },
+      "invoice_type": {
+        "name": "invoice_type",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 100
+      },
+      "issue_type": {
+        "name": "issue_type",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 100
+      },
+      "receipt_claim_type": {
+        "name": "receipt_claim_type",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 20
+      },
+      "remark": {
+        "name": "remark",
+        "type": "text",
+        "nullable": true,
+        "primary": false
+      },
+      "item_date": {
+        "name": "item_date",
+        "type": "date",
+        "nullable": true,
+        "primary": false
+      },
+      "item_name": {
+        "name": "item_name",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 255
+      },
+      "item_spec": {
+        "name": "item_spec",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 255
+      },
+      "item_qty": {
+        "name": "item_qty",
+        "type": "decimal",
+        "nullable": true,
+        "primary": false,
+        "precision": 15,
+        "scale": 2
+      },
+      "item_unit_price": {
+        "name": "item_unit_price",
+        "type": "decimal",
+        "nullable": true,
+        "primary": false,
+        "precision": 15,
+        "scale": 2
+      },
+      "item_supply_amount": {
+        "name": "item_supply_amount",
+        "type": "decimal",
+        "nullable": true,
+        "primary": false,
+        "precision": 15,
+        "scale": 2
+      },
+      "item_tax_amount": {
+        "name": "item_tax_amount",
+        "type": "decimal",
+        "nullable": true,
+        "primary": false,
+        "precision": 15,
+        "scale": 2
+      },
+      "item_remark": {
+        "name": "item_remark",
+        "type": "text",
+        "nullable": true,
+        "primary": false
+      },
+      "status": {
+        "name": "status",
+        "type": "enum",
+        "nullable": false,
+        "primary": false,
+        "enum": [
+          "complete_auto",
+          "complete_manual",
+          "partially_complete",
+          "initial"
+        ]
+      },
+      "cancel_yn": {
+        "name": "cancel_yn",
+        "type": "tinyint",
+        "nullable": false,
+        "primary": false
+      },
+      "created_at": {
+        "name": "created_at",
+        "type": "timestamp",
+        "nullable": true,
+        "primary": false
+      },
+      "updated_at": {
+        "name": "updated_at",
+        "type": "timestamp",
+        "nullable": true,
+        "primary": false
+      }
+    },
+    "synchronize": false
+  },
+  {
+    "name": "vendor_keyword",
+    "tableName": "vendor_keyword",
+    "columns": {
+      "keyword_id": {
+        "name": "keyword_id",
+        "type": "bigint",
+        "nullable": false,
+        "primary": true,
+        "generated": "increment"
+      },
+      "vendor_id": {
+        "name": "vendor_id",
+        "type": "bigint",
+        "nullable": false,
+        "primary": false
+      },
+      "keyword": {
+        "name": "keyword",
+        "type": "varchar",
+        "nullable": false,
+        "primary": false,
+        "length": 255
+      },
+      "keyword_normalized": {
+        "name": "keyword_normalized",
+        "type": "varchar",
+        "nullable": false,
+        "primary": false,
+        "length": 255
+      },
+      "keyword_type": {
+        "name": "keyword_type",
+        "type": "varchar",
+        "nullable": false,
+        "primary": false,
+        "length": 30
+      },
+      "created_at": {
+        "name": "created_at",
+        "type": "datetime",
+        "nullable": false,
+        "primary": false
+      }
+    },
+    "synchronize": false
+  },
+  {
+    "name": "vendor_master",
+    "tableName": "vendor_master",
+    "columns": {
+      "vendor_id": {
+        "name": "vendor_id",
+        "type": "bigint",
+        "nullable": false,
+        "primary": true,
+        "generated": "increment"
+      },
+      "legacy_entity_id": {
+        "name": "legacy_entity_id",
+        "type": "bigint",
+        "nullable": true,
+        "primary": false
+      },
+      "official_name": {
+        "name": "official_name",
+        "type": "varchar",
+        "nullable": false,
+        "primary": false,
+        "length": 255
+      },
+      "business_no": {
+        "name": "business_no",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 20
+      },
+      "business_no_digits": {
+        "name": "business_no_digits",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 20
+      },
+      "unique_no": {
+        "name": "unique_no",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 20
+      },
+      "unique_no_digits": {
+        "name": "unique_no_digits",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 20
+      },
+      "representative_name": {
+        "name": "representative_name",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 255
+      },
+      "address": {
+        "name": "address",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 500
+      },
+      "open_date": {
+        "name": "open_date",
+        "type": "date",
+        "nullable": true,
+        "primary": false
+      },
+      "primary_email": {
+        "name": "primary_email",
+        "type": "varchar",
+        "nullable": true,
+        "primary": false,
+        "length": 255
+      },
+      "memo": {
+        "name": "memo",
+        "type": "text",
+        "nullable": true,
+        "primary": false
+      },
+      "created_at": {
+        "name": "created_at",
+        "type": "datetime",
+        "nullable": false,
+        "primary": false
+      },
+      "updated_at": {
+        "name": "updated_at",
+        "type": "datetime",
+        "nullable": false,
+        "primary": false
+      },
+      "phone": {
+        "name": "phone",
+        "type": "varchar",
+        "nullable": false,
+        "primary": false,
+        "length": 32
+      },
+      "channel_nickname": {
+        "name": "channel_nickname",
+        "type": "varchar",
+        "nullable": false,
+        "primary": false,
+        "length": 20
+      }
+    },
+    "synchronize": false
+  }
+]

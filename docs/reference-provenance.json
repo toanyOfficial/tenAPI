@@ -1,0 +1,70 @@
+{
+  "repository": "toanyOfficial/dandorak_web",
+  "commit": "1e138760fd64296e25892f778f14845b1ba87652",
+  "access": "read-only, selected data contracts; no environment or DB credentials read",
+  "references": [
+    {
+      "path": "lib/included-item-set.ts",
+      "url": "https://github.com/toanyOfficial/dandorak_web/blob/1e138760fd64296e25892f778f14845b1ba87652/lib/included-item-set.ts"
+    },
+    {
+      "path": "lib/order-entry-catalog.ts",
+      "url": "https://github.com/toanyOfficial/dandorak_web/blob/1e138760fd64296e25892f778f14845b1ba87652/lib/order-entry-catalog.ts"
+    },
+    {
+      "path": "lib/order-service-charges.ts",
+      "url": "https://github.com/toanyOfficial/dandorak_web/blob/1e138760fd64296e25892f778f14845b1ba87652/lib/order-service-charges.ts"
+    },
+    {
+      "path": "lib/registered-client-charges.ts",
+      "url": "https://github.com/toanyOfficial/dandorak_web/blob/1e138760fd64296e25892f778f14845b1ba87652/lib/registered-client-charges.ts"
+    },
+    {
+      "path": "lib/order-queries.ts",
+      "url": "https://github.com/toanyOfficial/dandorak_web/blob/1e138760fd64296e25892f778f14845b1ba87652/lib/order-queries.ts"
+    },
+    {
+      "path": "lib/order-audit.ts",
+      "url": "https://github.com/toanyOfficial/dandorak_web/blob/1e138760fd64296e25892f778f14845b1ba87652/lib/order-audit.ts"
+    },
+    {
+      "path": "lib/payment-management-core-service.ts",
+      "url": "https://github.com/toanyOfficial/dandorak_web/blob/1e138760fd64296e25892f778f14845b1ba87652/lib/payment-management-core-service.ts"
+    },
+    {
+      "path": "lib/payment-management-query-service.ts",
+      "url": "https://github.com/toanyOfficial/dandorak_web/blob/1e138760fd64296e25892f778f14845b1ba87652/lib/payment-management-query-service.ts"
+    },
+    {
+      "path": "lib/payment-management-upload-service.ts",
+      "url": "https://github.com/toanyOfficial/dandorak_web/blob/1e138760fd64296e25892f778f14845b1ba87652/lib/payment-management-upload-service.ts"
+    },
+    {
+      "path": "lib/payment-request-queries.ts",
+      "url": "https://github.com/toanyOfficial/dandorak_web/blob/1e138760fd64296e25892f778f14845b1ba87652/lib/payment-request-queries.ts"
+    },
+    {
+      "path": "lib/tax-invoice-export.ts",
+      "url": "https://github.com/toanyOfficial/dandorak_web/blob/1e138760fd64296e25892f778f14845b1ba87652/lib/tax-invoice-export.ts"
+    },
+    {
+      "path": "lib/scheduled-push-service.ts",
+      "url": "https://github.com/toanyOfficial/dandorak_web/blob/1e138760fd64296e25892f778f14845b1ba87652/lib/scheduled-push-service.ts"
+    },
+    {
+      "path": "lib/order-penalty-policy.ts",
+      "url": "https://github.com/toanyOfficial/dandorak_web/blob/1e138760fd64296e25892f778f14845b1ba87652/lib/order-penalty-policy.ts"
+    },
+    {
+      "path": "lib/regular-order-queries.ts",
+      "url": "https://github.com/toanyOfficial/dandorak_web/blob/1e138760fd64296e25892f778f14845b1ba87652/lib/regular-order-queries.ts"
+    },
+    {
+      "path": "lib/assets/tax-invoice-template.xlsx",
+      "url": "https://github.com/toanyOfficial/dandorak_web/blob/1e138760fd64296e25892f778f14845b1ba87652/lib/assets/tax-invoice-template.xlsx"
+    }
+  ],
+  "v2Precedence": true,
+  "templateTransformation": "ZIP-internal comment/VML paths and relationship targets normalized for ExcelJS; content preserved",
+  "committedTemplateSha256": "b1d0a281d1e988049d69aca60727ab327eb37acb662dc1f4995f11fd72bf0610"
+}

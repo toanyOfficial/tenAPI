@@ -1,27 +1,54 @@
 import { createHash } from 'node:crypto';
 import { DomainError, requireRule } from './errors';
-export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
+export type JsonValue =
+  | null
+  | boolean
+  | number
+  | string
+  | JsonValue[]
+  | { [key: string]: JsonValue };
 export function canonicalJson(value: JsonValue, depth = 0): string {
   requireRule(depth <= 32);
-  if (value === null || typeof value === 'string' || typeof value === 'boolean') return JSON.stringify(value);
+  if (value === null || typeof value === 'string' || typeof value === 'boolean')
+    return JSON.stringify(value);
   if (typeof value === 'number') {
-    requireRule(Number.isFinite(value) && (!Number.isInteger(value) || Number.isSafeInteger(value)));
+    requireRule(
+      Number.isFinite(value) && (!Number.isInteger(value) || Number.isSafeInteger(value))
+    );
     return JSON.stringify(value);
   }
-  if (Array.isArray(value)) return '[' + value.map(v => canonicalJson(v, depth + 1)).join(',') + ']';
-  requireRule(typeof value === 'object' && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null));
-  return '{' + Object.keys(value).sort().map(key => JSON.stringify(key) + ':' + canonicalJson(value[key]!, depth + 1)).join(',') + '}';
+  if (Array.isArray(value))
+    return '[' + value.map((v) => canonicalJson(v, depth + 1)).join(',') + ']';
+  requireRule(
+    typeof value === 'object' &&
+      (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null)
+  );
+  return (
+    '{' +
+    Object.keys(value)
+      .sort()
+      .map((key) => JSON.stringify(key) + ':' + canonicalJson(value[key]!, depth + 1))
+      .join(',') +
+    '}'
+  );
 }
 export function requestHash(input: JsonValue): string {
   return createHash('sha256').update(canonicalJson(input)).digest('hex');
 }
-export interface OperationRecord { hash: string; result: JsonValue }
+export interface OperationRecord {
+  hash: string;
+  result: JsonValue;
+}
 /** Adapter MUST serialize same-scope/key reservations, even for absent rows, and enforce a
- * unique key in the existing DB. All work, outbox insert and result save share one transaction.
- * No production memory adapter exists. DDL is required to verify whether existing tables support it.
+ * unique key in the existing DB. All business writes and result save share one transaction.
+ * The MySQL adapter uses only the supplied operation tables; there is no production memory fallback.
  */
 export interface CommandTransaction {
-  getOperationForUpdate(scope: string, key: string): Promise<OperationRecord | undefined>;
+  getOperationForUpdate(
+    scope: string,
+    key: string,
+    hash?: string
+  ): Promise<OperationRecord | undefined>;
   saveOperation(scope: string, key: string, record: OperationRecord): Promise<void>;
 }
 export interface CommandStore<Tx extends CommandTransaction> {
@@ -29,12 +56,16 @@ export interface CommandStore<Tx extends CommandTransaction> {
 }
 export interface CommandIdentity {
   /** All values originate from verified server-side identity and the approved action, not headers. */
-  serviceId: string; subject: string; action: string; resourceKey: string;
+  serviceId: string;
+  subject: string;
+  action: string;
+  resourceKey: string;
 }
 export class IdempotentCommands<Tx extends CommandTransaction> {
   constructor(private readonly store: CommandStore<Tx>) {}
   async execute(options: {
-    identity: CommandIdentity; key: string;
+    identity: CommandIdentity;
+    key: string;
     /** Validated effect-bearing body, path, query and version must all be included. */
     input: JsonValue;
     /** Re-check scope/ownership before returning either a replay or a new result. */
@@ -44,11 +75,11 @@ export class IdempotentCommands<Tx extends CommandTransaction> {
     requireRule(/^[\x21-\x7e]{1,128}$/.test(options.key));
     await options.authorize();
     const { serviceId, subject, action, resourceKey } = options.identity;
-    requireRule([serviceId, subject, action, resourceKey].every(value => value.length > 0));
+    requireRule([serviceId, subject, action, resourceKey].every((value) => value.length > 0));
     const scope = canonicalJson([serviceId, subject, action, resourceKey]);
     const hash = requestHash(options.input);
-    return this.store.transaction(async tx => {
-      const previous = await tx.getOperationForUpdate(scope, options.key);
+    return this.store.transaction(async (tx) => {
+      const previous = await tx.getOperationForUpdate(scope, options.key, hash);
       if (previous) {
         if (previous.hash !== hash) throw new DomainError('CONFLICT', 409);
         return { result: structuredClone(previous.result), replayed: true };

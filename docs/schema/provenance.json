@@ -12,12 +12,5 @@
     "recipient_aliases",
     "dandorak_payment"
   ],
-  "missingRequiredTables": [
-    "ingredient",
-    "ingredient_price",
-    "ingredient_unit_conversion",
-    "recipe",
-    "recipe_item"
-  ],
   "dataRowsImportedFromUser": 0
 }

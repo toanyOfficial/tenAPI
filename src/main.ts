@@ -13,15 +13,28 @@ async function main(): Promise<void> {
     if (stopping) return;
     stopping = true;
     app.get(ReadinessService).beginShutdown();
-    const deadline = setTimeout(() => { process.exit(1); }, 25000);
+    const deadline = setTimeout(() => {
+      process.exit(1);
+    }, 25000);
     deadline.unref();
-    // app.close drains HTTP; future DB adapter must implement onApplicationShutdown/destroy.
-    void app.close().then(() => { clearTimeout(deadline); process.exitCode = 0; })
-      .catch(() => { clearTimeout(deadline); process.exitCode = 1; });
+    // app.close drains HTTP and destroys the MySQL DataSource through Nest shutdown hooks.
+    void app
+      .close()
+      .then(() => {
+        clearTimeout(deadline);
+        process.exitCode = 0;
+      })
+      .catch(() => {
+        clearTimeout(deadline);
+        process.exitCode = 1;
+      });
   };
   process.once('SIGTERM', shutdown);
   process.once('SIGINT', shutdown);
   await app.listen(config.port, config.host);
   console.info(JSON.stringify({ event: 'listening', port: config.port }));
 }
-void main().catch(() => { console.error(JSON.stringify({ event: 'startup_failed' })); process.exitCode = 1; });
+void main().catch(() => {
+  console.error(JSON.stringify({ event: 'startup_failed' }));
+  process.exitCode = 1;
+});

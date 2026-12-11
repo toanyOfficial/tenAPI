@@ -21,6 +21,20 @@
 
 appuser의 Node/npm 경로를 확인합니다. candidate 설치·빌드는 운영 DB나 비밀 없이 가능하며 migration/DDL을 실행하지 않습니다. 빌드는 devDependencies가 필요합니다. process PORT/HOST/HOSTNAME이 `.env`보다 우선합니다. production에는 검증된 DB TLS와 최소 DB 권한, API_CLIENTS_JSON을 서버 환경에서 설정합니다. 카드 번호 신규 저장을 사용할 때만 별도 암호화 키가 필요합니다. `.env.example` 기본값은 fail closed 상태입니다.
 
+### 실행 환경은 배포 도구에서 관리
+
+`.env.example`에는 PORT/HOST/HOSTNAME/NODE_ENV를 기재하지 않습니다. 실행 명령 또는 systemd 환경에서 관리합니다. 로컬에서만 접속받으려면 실행 관리자가 `HOST=127.0.0.1`을 주입해야 합니다. 현재 코드에서 HOST/HOSTNAME을 모두 생략하면 기본 listen 주소는 0.0.0.0이므로 생략 자체가 localhost 제한을 뜻하지 않습니다. 위 표의 0.0.0.0은 과거 제공 로그의 실제 값이며, 이 문서 수정으로 배포 도구가 바뀌지는 않습니다.
+
+운영 실행은 `NODE_ENV=production`도 실행 환경에서 지정합니다. 생략하면 애플리케이션 기본값은 development이며 운영 로그 및 TLS 검증 조건이 달라집니다. 포트는 실행 환경의 PORT를 사용합니다. `DB_HOST`는 별도의 DB 접속 주소이므로 API의 로컬 listen 주소와 혼동하지 않습니다.
+
+### MySQL TLS의 의미
+
+TLS는 tenAPI와 MySQL 사이의 통신 암호화 및 서버 신원 확인입니다. 웹 HTTPS, IP 화이트리스트, API 인증 secret, 카드 저장용 암호화와는 역할이 다릅니다. 기존 프로젝트에서 TLS를 사용했는지는 확인하지 않았습니다. 현재 tenAPI에서 운영 시 TLS 검증을 필수로 둔 것은 이 프로젝트의 설계 선택입니다.
+
+`DB_TLS_MODE=verify`는 DB 서버 인증서를 검증합니다. 시스템이 신뢰하는 인증서면 별도 CA 파일이 필요하지 않을 수 있고, 사설/자체 서명 인증서면 DB 운영 담당자가 제공한 올바른 CA PEM 파일과 인증서 호스트명이 필요합니다. `DB_TLS_CA_FILE`에는 이 API 서버에서 해당 파일을 읽을 수 있는 경로를 넣습니다. 단순히 빈 파일이나 임의 경로를 적는 설정은 아닙니다.
+
+현재 코드는 활성 DB 설정에서 NODE_ENV=production과 DB_TLS_MODE=disabled 조합을 거부합니다. 이 문서 변경에서 해당 정책을 끄거나 DB 서버 설정을 변경하지 않았습니다. 기존 DB의 TLS 지원/인증서 상태를 확인하지 않고 verify가 바로 동작한다고 가정해서는 안 됩니다.
+
 연결 pool=10, 대기 큐 없음, 연결 3초, 질의 2초, 서버 SELECT 1.8초, InnoDB 잠금 대기 2초입니다. DB/스키마·인증이 준비되면 root와 /health/ready=200, 실패 시 503입니다. /health/live는 DB 일시 장애와 독립적입니다. `/api/v1/health/ready`는 DDK-134 인증·scope가 필요한 내부 DB 검사입니다. 공개 probe의 내부 오류/주소/비밀은 노출하지 않습니다. 네트워크 경계에서도 readiness 외부 노출을 제한합니다.
 
 SIGTERM 시 readiness를 내리고 HTTP와 DB 연결을 정리하며 최종 종료 상한은 25초입니다(systemd 30초 미만). 요청/헤더/keepalive 제한은 15/10/5초입니다. 이 배포 도구는 기존 서비스 중단 후 산출물을 교체하므로 **짧은 중단이 발생할 수 있습니다**. 무중단을 보장하지 않습니다. 명령 300초/전체 600초 준수 여부는 실제 배포 환경에서도 확인해야 합니다. PM2/nohup/Docker를 운영 필수 계층으로 추가하지 않습니다.

@@ -4,7 +4,7 @@
 
 ## 최종 결과
 
-2026-12-11 실행: npm ci·typecheck·운영 DB/비밀 없는 build 통과. 단위/HTTP 통합/프로세스 e2e 34개, 격리 MySQL 33개 모두 통과(실패 0). HTTP 118개·내부 작업 8개 응답/동작을 검증했습니다. npm audit 취약점 0건. OpenAPI 재생성 및 현재 소스 해시와 검증 보고서의 일치도 확인했습니다.
+2026-12-11 실행: npm ci·typecheck·운영 DB/비밀 없는 build 통과. 단위/HTTP 통합/프로세스 e2e 41개, 격리 MySQL 34개 모두 통과(실패 0). HTTP 118개·내부 작업 8개 응답/동작을 검증했습니다. Playwright의 데스크톱/모바일 로그인·폼 입력·실제 503 응답·쓰기 확인·로그아웃 시나리오도 통과했습니다. npm audit 취약점 0건. OpenAPI 재생성 및 현재 소스 해시와 검증 보고서의 일치도 확인했습니다.
 
 ## 실행 환경과 명령
 
@@ -17,12 +17,15 @@ npm test
 npm run test:mysql
 npm run openapi
 npm run report:coverage
+npm run test:browser
 npm audit
 ```
 
 `npm test`는 단위·HTTP 통합·실제 dist 프로세스 e2e입니다. MySQL 검증은 별도의 로컬 관리 컨테이너를 만들고 제공 스키마와 합성 데이터만 적용합니다. 컨테이너명/DB명을 확인하고 원격 운영 DB URL을 받지 않습니다. 비밀번호는 무작위 생성해 노출하지 않으며 종료 시 컨테이너를 정리합니다. 인증서는 준비하지 않으며 수동 키 파일 없이 드라이버의 비밀번호 인증 교환 경로를 검증합니다.
 
 엑셀 라이브러리의 취약한 전이 의존성은 glob 15.0.3 / unzipper 0.12.5 / uuid 11.1.1로 고정했습니다. 실제 업로드 및 양식 읽기→작성→다운로드→재읽기로 호환성을 검증하며 audit 결과를 따로 기록합니다. 잠금 파일 없이 부동 버전을 설치하지 않습니다.
+
+최종 격리 DB 재검증은 `npm run build:test` 후 `node scripts/test-mysql.mjs`, 브라우저 재검증은 같은 build 산출물로 `node scripts/test-console-browser.mjs`를 실행했습니다. 각 npm 스크립트가 사용하는 동일 실행기이며 운영 DB는 사용하지 않았습니다.
 
 ## 실제 검사 내용
 
@@ -40,6 +43,15 @@ npm audit
 - 테스트 DB 컨테이너 실제 중단 시 root/readiness=503, liveness=200 유지. 별도 dist/main.js 직접 실행으로 process PORT 적용·127.0.0.1 고정·외부 HOST/HOSTNAME override 무시·.env 실행 설정 무시, SIGTERM 정상 종료/30초 미만 확인.
 
 소켓 주소·전달 헤더 검사와 실제 컴파일 서버의 비-loopback IPv4 접속 거부를 검증했습니다. 공개 프록시를 구축하거나 Codex 외부 연결을 검증한 것은 아닙니다. 산출물은 매 빌드 전 정리하여 삭제한 인증 코드/테스트의 이전 JavaScript가 남지 않도록 했습니다.
+
+## 테스트 화면 검사
+
+- 관리자 미설정 시 UI만 503, 로그인 없이 페이지는 redirect/API는 401.
+- HMAC 호환 및 stdin CLI의 scrypt 검증, 평문 거부, 로그인 오류 1회 표시, 로그인 시 세션 ID 교체, CSRF/다른 Origin 거부, 연속 실패 429.
+- HttpOnly/SameSite 쿠키, loopback HTTPS 프록시의 Secure 쿠키, 로그아웃 후 이전 쿠키 재사용 거부, 메모리 저장소 용량/유휴 만료.
+- 미등록 API·임의 URL·주소 정규화 우회·쓰기 확인 없는 요청 거부, 기존 업무 API의 전달 헤더 거부 유지.
+- 로그인 세션으로 실제 MySQL 지역 정책 조회와 주문 저장·동일 키 replay·DB 저장 행을 확인.
+- 실제 Chromium에서 로그인·API 검색/자동 폼·API의 실제 오류 표시·쓰기 확인·모바일 가로 넘침 방지·로그아웃 확인. 캡처는 .test-results/console에 저장. 브라우저 시나리오는 DB 비활성 환경이며 실제 DB 성공 처리는 위 격리 MySQL 테스트에서 별도 확인.
 
 ## 검증하지 않은 운영 항목
 

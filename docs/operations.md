@@ -15,21 +15,21 @@
 | install | npm ci --include=dev |
 | build | npm run build → dist/main.js + dist/assets |
 | start | npm start → node dist/main.js |
-| 도메인 | 외부 공개 없음; 공개 프록시 경로를 만들지 않음 |
+| 도메인 | 업무 API 공개 없음; 브라우저 화면만 /console로 별도 연결 |
 
 3900은 제공 등록 목록과 중복되지 않는 제안일 뿐 실제 운영 포트가 비어 있음을 확인한 값은 아닙니다. 첫 실패 로그의 nextjs_bun은 .next를 요구했으므로 이 프로젝트에 맞지 않습니다. 후속 node_app 로그에는 기존 PID가 포트를 계속 점유하고 rollback HTTP가 503인 기록이 있습니다. 운영 담당자가 실제 listener의 소유 서비스·systemd journal을 확인해야 하며 알 수 없는 PID를 임의 종료해서는 안 됩니다. Cloud에서 해당 운영 상태를 조회하거나 변경하지 않았습니다.
 
-appuser의 Node/npm 경로를 확인합니다. candidate 설치·빌드는 운영 DB나 비밀 없이 가능하며 migration/DDL을 실행하지 않습니다. 빌드는 devDependencies가 필요합니다. PORT/NODE_ENV는 process 환경에서 읽습니다. `.env`는 DB/카드 설정만 읽으며 이미 주입된 동일 키가 우선합니다. production에는 DB 최소 권한 접속 정보를 설정합니다. 카드 번호 신규 저장을 사용할 때만 별도 암호화 키가 필요합니다. `.env.example` 기본값은 fail closed 상태입니다.
+appuser의 Node/npm 경로를 확인합니다. candidate 설치·빌드는 운영 DB나 비밀 없이 가능하며 migration/DDL을 실행하지 않습니다. 빌드는 devDependencies가 필요합니다. PORT/NODE_ENV는 process 환경에서 읽습니다. `.env`는 DB/카드 및 화면 관리자 설정만 읽으며 이미 주입된 동일 키가 우선합니다. production에는 DB 최소 권한 접속 정보를 설정합니다. 카드 번호 신규 저장을 사용할 때만 별도 암호화 키가 필요합니다. `.env.example` 기본값은 fail closed 상태입니다.
 
 ### 실행 환경은 배포 도구에서 관리
 
-`.env.example`에는 DB/카드 설정 7개만 있습니다. PORT/NODE_ENV는 실행 명령 또는 systemd 환경에서 관리합니다. `.env`의 실행 설정은 읽지 않습니다. HOST/HOSTNAME은 process에 있어도 무시하며 listen 주소는 코드에서 `127.0.0.1`로 고정합니다. 배포 도구가 과거처럼 HOST=0.0.0.0을 주입해도 localhost만 접속받습니다. 배포 도구 자체는 변경하지 않습니다.
+`.env.example`에는 DB/카드 설정 7개와 브라우저 화면 관리자 설정 3개가 있습니다. PORT/NODE_ENV는 실행 명령 또는 systemd 환경에서 관리합니다. `.env`의 실행 설정은 읽지 않습니다. HOST/HOSTNAME은 process에 있어도 무시하며 listen 주소는 코드에서 `127.0.0.1`로 고정합니다. 배포 도구가 과거처럼 HOST=0.0.0.0을 주입해도 localhost만 접속받습니다. 배포 도구 자체는 변경하지 않습니다.
 
 ```sh
 NODE_ENV=production PORT=3900 npm start
 ```
 
-동일 호스트의 웹 서버에서 직접 호출합니다. 공개 Caddy 프록시를 연결하면 이 신뢰 경계를 깨므로 연결하지 않습니다. 전달 헤더가 있는 요청은 거부하지만 헤더를 제거한 프록시까지 자동 구별하지는 못합니다. 컨테이너 내부 localhost와 호스트 localhost는 다르며 외부/Codex 접근도 이번 단계에서 지원하지 않습니다.
+동일 호스트의 웹 서버에서 직접 호출합니다. 업무 API를 공개 Caddy 프록시에 연결하면 이 신뢰 경계를 깨므로 연결하지 않습니다. 로그인한 브라우저 UI의 /console 경로만 별도 HTTPS 연결할 수 있습니다([화면 안내](console.md)). 전달 헤더가 있는 요청은 거부하지만 헤더를 제거한 프록시까지 자동 구별하지는 못합니다. 컨테이너 내부 localhost와 호스트 localhost는 다르며 외부/Codex 접근도 이번 단계에서 지원하지 않습니다.
 
 운영 실행은 `NODE_ENV=production`도 실행 환경에서 지정합니다. 생략하면 애플리케이션 기본값은 development이며 운영 로그 동작이 달라집니다. 포트는 실행 환경의 PORT를 사용합니다. `DB_HOST`는 별도의 DB 접속 주소이므로 API의 로컬 listen 주소와 혼동하지 않습니다.
 
@@ -41,7 +41,7 @@ MySQL 9.4의 caching_sha2_password 최초 인증 및 캐시 초기화 후 재인
 
 이 변경으로 운영 DB의 접속 설정이나 공개 포트가 변경되지는 않습니다. 다른 프로젝트가 같은 DB를 사용하는 기존 접속도 변경하지 않습니다. API의 localhost 제한과 카드 저장 암호화는 별개의 기능입니다.
 
-연결 pool=10, 대기 큐 없음, 연결 3초, 질의 2초, 서버 SELECT 1.8초, InnoDB 잠금 대기 2초입니다. DB/필요 스키마가 준비되면 root와 /health/ready=200, 실패 시 503입니다. /health/live는 DB 일시 장애와 독립적입니다. `/api/v1/health/ready`는 DDK-134 localhost 내부 DB 검사입니다. 상태 응답의 내부 오류/주소/비밀은 노출하지 않습니다. 외부/Codex 연결은 별도 후속 작업입니다.
+연결 pool=10, 대기 큐 없음, 연결 3초, 질의 2초, 서버 SELECT 1.8초, InnoDB 잠금 대기 2초입니다. DB/필요 스키마가 준비되면 root와 /health/ready=200, 실패 시 503입니다. /health/live는 DB 일시 장애와 독립적입니다. `/api/v1/health/ready`는 DDK-134 localhost 내부 DB 검사입니다. 상태 응답의 내부 오류/주소/비밀은 노출하지 않습니다. 업무 API의 외부/Codex 직접 연결은 별도 후속 작업입니다.
 
 SIGTERM 시 readiness를 내리고 HTTP와 DB 연결을 정리하며 최종 종료 상한은 25초입니다(systemd 30초 미만). 요청/헤더/keepalive 제한은 15/10/5초입니다. 이 배포 도구는 기존 서비스 중단 후 산출물을 교체하므로 **짧은 중단이 발생할 수 있습니다**. 무중단을 보장하지 않습니다. 명령 300초/전체 600초 준수 여부는 실제 배포 환경에서도 확인해야 합니다. PM2/nohup/Docker를 운영 필수 계층으로 추가하지 않습니다.
 

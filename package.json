@@ -20,7 +20,9 @@
     "test:e2e": "npm run build && npm run build:test && node --test .test-dist/test/e2e.test.js",
     "test:mysql": "npm run build && npm run build:test && node scripts/test-mysql.mjs",
     "report:coverage": "node scripts/report-coverage.mjs",
-    "build:test": "node scripts/clean.mjs .test-dist && tsc -p tsconfig.test.json"
+    "build:test": "node scripts/clean.mjs .test-dist && tsc -p tsconfig.test.json",
+    "admin:password": "node scripts/hash-admin-password.mjs",
+    "test:browser": "npm run build && node scripts/test-console-browser.mjs"
   },
   "dependencies": {
     "@nestjs/common": "11.2.12",
@@ -31,6 +33,7 @@
     "class-validator": "0.15.1",
     "dotenv": "18.0.10",
     "exceljs": "4.4.0",
+    "express-session": "1.19.0",
     "mysql2": "3.26.5",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2",
@@ -39,7 +42,9 @@
   },
   "devDependencies": {
     "@nestjs/testing": "11.2.12",
+    "@playwright/test": "1.66.0",
     "@types/express": "5.0.6",
+    "@types/express-session": "1.19.0",
     "@types/node": "24.19.4",
     "@types/supertest": "7.2.1",
     "supertest": "7.3.2",

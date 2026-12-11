@@ -1,22 +1,14 @@
 // Explicit opt-in: creates and removes one isolated MySQL 9.4 container. Never accepts a remote DB URL.
 import { spawnSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { cp, mkdir, mkdtemp, writeFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { cp, mkdir } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 const image = 'mysql:9.4.0@sha256:135bc87cce147c3d28cecb9ad270b814cb52805af7ddeea83bfcaf157d05a6b2';
 const name = `platform-api-test-${randomBytes(6).toString('hex')}`;
 const password = randomBytes(24).toString('hex');
 const dockerEnv = { ...process.env, MYSQL_ROOT_PASSWORD: password };
-for (const key of [
-  'DOCKER_HOST',
-  'DOCKER_CONTEXT',
-  'DOCKER_TLS',
-  'DOCKER_TLS_VERIFY',
-  'DOCKER_CERT_PATH',
-])
-  delete dockerEnv[key];
+// Test containers always use the local socket, never inherited Docker connection settings.
+for (const key of Object.keys(dockerEnv)) if (key.startsWith('DOCKER_')) delete dockerEnv[key];
 const docker = (...args) => {
   const result = spawnSync('docker', ['--host=unix:///var/run/docker.sock', ...args], {
     env: dockerEnv,
@@ -25,7 +17,6 @@ const docker = (...args) => {
   if (result.status !== 0) throw new Error('Managed test-container command failed');
   return result.stdout.trim();
 };
-const trustDir = await mkdtemp(join(tmpdir(), 'platform-api-db-trust-'));
 let created = false;
 try {
   docker(
@@ -70,11 +61,6 @@ try {
     await delay(1000);
   }
   if (!ready) throw new Error('Isolated MySQL did not become ready');
-  const publicKey = docker('exec', name, 'cat', '/var/lib/mysql/public_key.pem');
-  if (!publicKey.startsWith('-----BEGIN PUBLIC KEY-----'))
-    throw new Error('Missing managed server public key');
-  const keyPath = join(trustDir, 'server-public.pem');
-  await writeFile(keyPath, publicKey, { mode: 0o600 });
   const port = docker('port', name, '3306/tcp').split(':').at(-1);
   if (!port || !/^\d+$/.test(port)) throw new Error('Missing local test port');
   const env = {
@@ -86,11 +72,8 @@ try {
     DB_USER: 'root',
     DB_PASSWORD: password,
     DB_NAME: 'platform_api_test',
-    DB_TLS_MODE: 'disabled',
-    DB_SERVER_PUBLIC_KEY_FILE: keyPath,
     TEST_DATABASE_MANAGED_CONTAINER: name,
   };
-  delete env.DB_TLS_CA_FILE;
   env.CARD_ENCRYPTION_KEY_BASE64 = randomBytes(32).toString('base64');
   await mkdir('.test-dist/src/assets', { recursive: true });
   await cp('assets/tax-invoice-template.xlsx', '.test-dist/src/assets/tax-invoice-template.xlsx');
@@ -112,9 +95,5 @@ try {
   console.error('Isolated MySQL validation failed. No production DB was contacted.');
   process.exitCode = 1;
 } finally {
-  try {
-    if (created) docker('rm', '--force', name);
-  } finally {
-    await rm(trustDir, { recursive: true, force: true });
-  }
+  if (created) docker('rm', '--force', name);
 }

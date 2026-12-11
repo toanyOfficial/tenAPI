@@ -89,7 +89,7 @@ test(
     assert.match(process.env.TEST_DATABASE_MANAGED_CONTAINER ?? '', /^platform-api-test-/);
     assert.equal(process.env.DB_NAME, 'platform_api_test');
     await rm('.test-results/v2-coverage.json', { force: true });
-    const settings = databaseSettings();
+    const settings = databaseSettings({ ...process.env, NODE_ENV: 'production' });
     assert.ok(settings);
     const bootstrap = await createConnection({
       host: settings.host,
@@ -97,7 +97,7 @@ test(
       user: settings.user,
       password: settings.password,
       database: settings.database,
-      serverPublicKey: settings.serverPublicKey,
+      allowPublicKeyRetrieval: true,
       multipleStatements: true,
     });
     await bootstrap.query('SET FOREIGN_KEY_CHECKS=0');

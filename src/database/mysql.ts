@@ -25,7 +25,6 @@ export function createMysqlDataSource(settings: MysqlSettings): DataSource {
     username: settings.user,
     password: settings.password,
     database: settings.database,
-    ssl: settings.ssl,
     entities: dandorakEntities,
     ...schemaSafety,
     logging: false,
@@ -41,7 +40,9 @@ export function createMysqlDataSource(settings: MysqlSettings): DataSource {
       connectionLimit: databaseBudgets.poolSize,
       waitForConnections: false,
       queueLimit: 0,
-      serverPublicKey: settings.serverPublicKey,
+      // Required for first-time caching_sha2_password authentication to the local DB.
+      // This exchanges a password with the server's RSA key; it does not encrypt queries.
+      allowPublicKeyRetrieval: true,
       decimalNumbers: false,
       jsonStrings: true,
       multipleStatements: false,
@@ -125,11 +126,15 @@ export class MysqlDatabase implements OnApplicationShutdown {
     }
   }
   async session<T>(work: (session: SqlSession) => Promise<T>, transaction = false): Promise<T> {
-    const source = await this.connect().catch(()=>{throw new ServiceUnavailableException();});
+    const source = await this.connect().catch(() => {
+      throw new ServiceUnavailableException();
+    });
     const runner: QueryRunner = source.createQueryRunner();
     let session: MysqlSession | undefined;
     try {
-      const connection = (await runner.connect().catch(()=>{throw new ServiceUnavailableException();})) as PoolConnection;
+      const connection = (await runner.connect().catch(() => {
+        throw new ServiceUnavailableException();
+      })) as PoolConnection;
       session = new MysqlSession(connection);
       await session.query("SET SESSION time_zone='+00:00'");
       await session.query('SET SESSION max_execution_time = ?', [databaseBudgets.selectTimeoutMs]);

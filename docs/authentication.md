@@ -39,7 +39,7 @@ API_CLIENTS_JSON='[{"id":"dandorak-ops","secret":"<생성한 OPS 전용 비밀�
 
 ## 신뢰 경계
 
-tenAPI는 TLS 위에서 인증된 웹 **서버**의 JWT를 검증합니다. 브라우저는 기존 Next.js 서버의 세션을 사용합니다. Next.js 서버가 세션에서 확인한 사용자 식별자·전화번호·역할로 짧은 JWT를 생성하고 tenAPI를 호출합니다. 브라우저가 보낸 `user_id`, `tenant_id`, 관리자 플래그를 이 값으로 복사하면 안 됩니다. tenAPI에는 로그인·비밀번호·토큰 발급 API가 없습니다.
+tenAPI는 인증된 웹 **서버**의 JWT를 검증합니다. 외부 공개 경로의 HTTPS는 Caddy 같은 역방향 프록시에서 관리합니다. 브라우저는 기존 Next.js 서버의 세션을 사용합니다. Next.js 서버가 세션에서 확인한 사용자 식별자·전화번호·역할로 짧은 JWT를 생성하고 tenAPI를 호출합니다. 브라우저가 보낸 `user_id`, `tenant_id`, 관리자 플래그를 이 값으로 복사하면 안 됩니다. tenAPI에는 로그인·비밀번호·토큰 발급 API가 없습니다.
 
 `API_CLIENTS_JSON`은 서비스별 설정 배열입니다. 항목은 `id`, 32바이트 이상 무작위 `secret`, `domains`, `roles`, `scopes`, 선택적 `businessIds`입니다. 같은 비밀을 서로 다른 서비스에 재사용하지 않습니다.
 

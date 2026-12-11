@@ -19,21 +19,21 @@
 
 3900은 제공 등록 목록과 중복되지 않는 제안일 뿐 실제 운영 포트가 비어 있음을 확인한 값은 아닙니다. 첫 실패 로그의 nextjs_bun은 .next를 요구했으므로 이 프로젝트에 맞지 않습니다. 후속 node_app 로그에는 기존 PID가 포트를 계속 점유하고 rollback HTTP가 503인 기록이 있습니다. 운영 담당자가 실제 listener의 소유 서비스·systemd journal을 확인해야 하며 알 수 없는 PID를 임의 종료해서는 안 됩니다. Cloud에서 해당 운영 상태를 조회하거나 변경하지 않았습니다.
 
-appuser의 Node/npm 경로를 확인합니다. candidate 설치·빌드는 운영 DB나 비밀 없이 가능하며 migration/DDL을 실행하지 않습니다. 빌드는 devDependencies가 필요합니다. process PORT/HOST/HOSTNAME이 `.env`보다 우선합니다. production에는 검증된 DB TLS와 최소 DB 권한, API_CLIENTS_JSON을 서버 환경에서 설정합니다. 카드 번호 신규 저장을 사용할 때만 별도 암호화 키가 필요합니다. `.env.example` 기본값은 fail closed 상태입니다.
+appuser의 Node/npm 경로를 확인합니다. candidate 설치·빌드는 운영 DB나 비밀 없이 가능하며 migration/DDL을 실행하지 않습니다. 빌드는 devDependencies가 필요합니다. process PORT/HOST/HOSTNAME이 `.env`보다 우선합니다. production에는 DB 최소 권한과 API_CLIENTS_JSON을 서버 환경에서 설정합니다. 카드 번호 신규 저장을 사용할 때만 별도 암호화 키가 필요합니다. `.env.example` 기본값은 fail closed 상태입니다.
 
 ### 실행 환경은 배포 도구에서 관리
 
 `.env.example`에는 PORT/HOST/HOSTNAME/NODE_ENV를 기재하지 않습니다. 실행 명령 또는 systemd 환경에서 관리합니다. 로컬에서만 접속받으려면 실행 관리자가 `HOST=127.0.0.1`을 주입해야 합니다. 현재 코드에서 HOST/HOSTNAME을 모두 생략하면 기본 listen 주소는 0.0.0.0이므로 생략 자체가 localhost 제한을 뜻하지 않습니다. 위 표의 0.0.0.0은 과거 제공 로그의 실제 값이며, 이 문서 수정으로 배포 도구가 바뀌지는 않습니다.
 
-운영 실행은 `NODE_ENV=production`도 실행 환경에서 지정합니다. 생략하면 애플리케이션 기본값은 development이며 운영 로그 및 TLS 검증 조건이 달라집니다. 포트는 실행 환경의 PORT를 사용합니다. `DB_HOST`는 별도의 DB 접속 주소이므로 API의 로컬 listen 주소와 혼동하지 않습니다.
+운영 실행은 `NODE_ENV=production`도 실행 환경에서 지정합니다. 생략하면 애플리케이션 기본값은 development이며 운영 로그 동작이 달라집니다. 포트는 실행 환경의 PORT를 사용합니다. `DB_HOST`는 별도의 DB 접속 주소이므로 API의 로컬 listen 주소와 혼동하지 않습니다.
 
-### MySQL TLS의 의미
+### 서버 내부 DB 연결
 
-TLS는 tenAPI와 MySQL 사이의 통신 암호화 및 서버 신원 확인입니다. 웹 HTTPS, IP 화이트리스트, API 인증 secret, 카드 저장용 암호화와는 역할이 다릅니다. 기존 프로젝트에서 TLS를 사용했는지는 확인하지 않았습니다. 현재 tenAPI에서 운영 시 TLS 검증을 필수로 둔 것은 이 프로젝트의 설계 선택입니다.
+현재 DB 연결은 통신 내용을 암호화하거나 서버 인증서를 검증하지 않습니다. 같은 호스트에서 공개된 DB 컨테이너 포트에 연결할 때는 DB_HOST=127.0.0.1과 실제 포트를 사용합니다. 외부 네트워크를 경유하는 연결의 보안을 보장하는 구성은 아닙니다.
 
-`DB_TLS_MODE=verify`는 DB 서버 인증서를 검증합니다. 시스템이 신뢰하는 인증서면 별도 CA 파일이 필요하지 않을 수 있고, 사설/자체 서명 인증서면 DB 운영 담당자가 제공한 올바른 CA PEM 파일과 인증서 호스트명이 필요합니다. `DB_TLS_CA_FILE`에는 이 API 서버에서 해당 파일을 읽을 수 있는 경로를 넣습니다. 단순히 빈 파일이나 임의 경로를 적는 설정은 아닙니다.
+MySQL 9.4의 caching_sha2_password 최초 인증 및 캐시 초기화 후 재인증을 위해 mysql2의 allowPublicKeyRetrieval을 사용합니다. 드라이버가 서버의 RSA 공개키를 받아 비밀번호를 교환하며 운영자가 별도 키 파일을 준비하지 않습니다. 이 교환은 DB 질의/응답 전체를 암호화하거나 DB 서버 신원을 검증하는 기능이 아닙니다. DB 계정의 비밀번호 검사는 그대로 유지합니다.
 
-현재 코드는 활성 DB 설정에서 NODE_ENV=production과 DB_TLS_MODE=disabled 조합을 거부합니다. 이 문서 변경에서 해당 정책을 끄거나 DB 서버 설정을 변경하지 않았습니다. 기존 DB의 TLS 지원/인증서 상태를 확인하지 않고 verify가 바로 동작한다고 가정해서는 안 됩니다.
+이 변경으로 운영 DB의 접속 설정이나 공개 포트가 변경되지는 않습니다. 다른 프로젝트가 같은 DB를 사용하는 기존 접속도 변경하지 않습니다. API의 HTTPS·서비스 인증·객체 권한·카드 저장 암호화는 별개의 기능입니다.
 
 연결 pool=10, 대기 큐 없음, 연결 3초, 질의 2초, 서버 SELECT 1.8초, InnoDB 잠금 대기 2초입니다. DB/스키마·인증이 준비되면 root와 /health/ready=200, 실패 시 503입니다. /health/live는 DB 일시 장애와 독립적입니다. `/api/v1/health/ready`는 DDK-134 인증·scope가 필요한 내부 DB 검사입니다. 공개 probe의 내부 오류/주소/비밀은 노출하지 않습니다. 네트워크 경계에서도 readiness 외부 노출을 제한합니다.
 

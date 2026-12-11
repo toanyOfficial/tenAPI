@@ -24,10 +24,10 @@ const principal: VerifiedPrincipal = { service: { id: 'test-ops', allowedDomains
 test('MySQL 9.4 existing-schema query, binding, exact values, transactions, HTTP read and DB shutdown', { timeout: 45000 }, async t => {
   assert.match(process.env.TEST_DATABASE_MANAGED_CONTAINER ?? '', /^platform-api-test-[a-f0-9]+$/);
   assert.equal(process.env.DB_HOST, '127.0.0.1'); assert.equal(process.env.DB_NAME, 'platform_api_test');
-  const settings = databaseSettings(); assert.ok(settings);
+  const settings = databaseSettings({ ...process.env, NODE_ENV: 'production' }); assert.ok(settings);
   // Only this opt-in isolated fixture importer allows multiple statements/DDL.
   const bootstrap = await createConnection({ host: settings.host, port: settings.port, user: settings.user,
-    password: settings.password, database: settings.database, serverPublicKey: settings.serverPublicKey, multipleStatements: true });
+    password: settings.password, database: settings.database, allowPublicKeyRetrieval: true, multipleStatements: true });
   let db: MysqlDatabase | undefined;
   try {
     const [version] = await bootstrap.query<RowDataPacket[]>('SELECT VERSION() AS version');
@@ -37,8 +37,39 @@ test('MySQL 9.4 existing-schema query, binding, exact values, transactions, HTTP
     await bootstrap.query('SET FOREIGN_KEY_CHECKS=1');
     await bootstrap.execute('INSERT INTO district_master (province, district, minimum_order_amount, delivery_fee) VALUES (?, ?, ?, ?)', ['TEST_PROVINCE', 'TEST_DISTRICT', 50000, 10000]);
     await bootstrap.execute('INSERT INTO dandorak_checklist (name) VALUES (?)', ['TEST_CHECKLIST']);
+    // Force a full password exchange instead of relying on a previously cached login.
+    await bootstrap.query('FLUSH PRIVILEGES');
     db = new MysqlDatabase(settings);
     const repository = new DandorakReadRepository(db); const service = new DandorakReadService(repository);
+    await t.test(
+      'fresh password authentication and reconnection use an unencrypted DB session',
+      async () => {
+        const check = async (connection: MysqlDatabase) => {
+          const rows = await connection.session((s) =>
+            s.query<RowDataPacket[]>("SHOW SESSION STATUS LIKE 'Ssl_cipher'")
+          );
+          assert.equal(rows[0]?.Value, '');
+          assert.equal(await connection.check(), true);
+        };
+        await check(db!);
+        const incorrect = new MysqlDatabase({
+          ...settings,
+          password: 'synthetic-invalid-password',
+        });
+        try {
+          assert.equal(await incorrect.check(), false);
+        } finally {
+          await incorrect.onApplicationShutdown();
+        }
+        await bootstrap.query('FLUSH PRIVILEGES');
+        const reconnected = new MysqlDatabase(settings);
+        try {
+          await check(reconnected);
+        } finally {
+          await reconnected.onApplicationShutdown();
+        }
+      }
+    );
     await t.test('physical metadata maps 38 supplied tables without schema synchronization', async () => {
       const source = createMysqlDataSource(settings);
       await source.initialize();
@@ -169,7 +200,7 @@ test('MySQL 9.4 existing-schema query, binding, exact values, transactions, HTTP
       try {
         await request(app.getHttpServer()).get('/health/ready').expect(200);
         const dockerEnv = { ...process.env };
-        for (const key of ['DOCKER_HOST', 'DOCKER_CONTEXT', 'DOCKER_TLS', 'DOCKER_TLS_VERIFY', 'DOCKER_CERT_PATH']) delete dockerEnv[key];
+        for (const key of Object.keys(dockerEnv)) if (key.startsWith('DOCKER_')) delete dockerEnv[key];
         execFileSync('docker', ['--host=unix:///var/run/docker.sock', 'stop', '--time=5', process.env.TEST_DATABASE_MANAGED_CONTAINER!],
           { env: dockerEnv, stdio: 'ignore' });
         await request(app.getHttpServer()).get('/health/ready').expect(503);

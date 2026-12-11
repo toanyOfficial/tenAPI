@@ -45,6 +45,30 @@ try {
   await page.getByRole('button', { name: '로그인' }).click();
   await page.getByRole('heading', { name: 'API, 눈으로 확인하고 테스트하기' }).waitFor();
   await page.getByRole('button', { name: '요청 보내기' }).waitFor();
+  // Each help action lists all current fields, opens exactly its own fold and moves focus.
+  await page.locator('[data-validation-for="field-query-district"]').click();
+  await page.locator('#validation-dialog[open]').waitFor();
+  assert.equal(await page.locator('#validation-dialog details[open]').count(),1);
+  assert.equal(await page.locator('#validation-dialog details[data-field="field-query-province"]').count(),1);
+  await page.waitForFunction(()=>document.activeElement===document.querySelector('#validation-dialog details[data-field="field-query-district"] summary'));
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(()=>document.activeElement?.getAttribute('data-validation-for')==='field-query-district');
+  await page.getByLabel('API 검색').fill('DDK-001');await page.locator('#api-list .api-item').first().click();
+  await page.locator('[data-validation-for="field-query-date"]').click();
+  await page.locator('#validation-dialog[open]').waitFor();
+  await page.waitForFunction(()=>document.activeElement===document.querySelector('#validation-dialog details[data-field="field-query-date"] summary'));
+  assert.match(await page.locator('#validation-dialog details[open]').innerText(),/2026-12-11/);
+  assert.match(await page.locator('#validation-dialog details[open]').innerText(),/20261211은 허용되지 않음/);
+  assert.equal(await page.locator('#validation-dialog details[open]').count(),1);
+  await page.keyboard.press('Shift+Tab');assert.ok(await page.locator('#validation-dialog').evaluate(dialog=>dialog.contains(document.activeElement)));
+  await page.keyboard.press('Tab');
+  await page.waitForFunction(()=>document.activeElement===document.querySelector('#validation-dialog details[data-field="field-query-date"] summary'));
+  await page.screenshot({ path: join(artifactPath, 'validation-modal-desktop.png'), fullPage: false });
+  await page.setViewportSize({width:390,height:844});
+  await page.screenshot({ path: join(artifactPath, 'validation-modal-mobile.png'), fullPage: false });
+  assert.equal(await page.locator('#validation-dialog').evaluate(dialog=>dialog.scrollWidth<=dialog.clientWidth+1),true);
+  await page.getByRole('button',{name:'검증 조건 닫기'}).click();await page.setViewportSize({width:1440,height:1050});
+  await page.getByLabel('API 검색').fill('DDK-004');await page.locator('#api-list .api-item').first().click();
   await page.locator('#field-query-province').fill('서울특별시');
   await page.locator('#field-query-district').fill('강남구');
   await page.getByRole('button', { name: '요청 보내기' }).click();
@@ -58,6 +82,25 @@ try {
   assert.equal(await page.locator('#write-confirm').isVisible(), true);
   assert.equal(await page.locator('#confirm-write').isChecked(), false);
   assert.ok(await page.locator('#idempotency-key').inputValue());
+  await page.locator('[data-validation-for="field-body-items"]').click();
+  await page.locator('#validation-dialog[open]').waitFor();
+  assert.match(await page.locator('#validation-dialog details[open]').innerText(),/quantity/);
+  assert.equal(await page.locator('#validation-dialog details[data-field="idempotency-key"]').count(),1);
+  assert.equal(await page.locator('#validation-dialog details[data-field="body-json"]').count(),1);
+  assert.equal(await page.locator('#validation-dialog details[data-field="confirm-write"]').count(),1);
+  await page.getByRole('button',{name:'검증 조건 닫기'}).click();
+  await page.locator('#advanced summary').click();
+  await page.locator('[data-validation-for="idempotency-key"]').click();
+  await page.waitForFunction(()=>document.activeElement===document.querySelector('#validation-dialog details[data-field="idempotency-key"] summary'));
+  assert.equal(await page.locator('#validation-dialog details[open]').count(),1);
+  assert.match(await page.locator('#validation-dialog details[open]').innerText(),/128/);
+  await page.keyboard.press('Escape');
+
+  await page.locator('[data-validation-for="confirm-write"]').click();
+  assert.equal(await page.locator('#confirm-write').isChecked(),false);
+  assert.equal(await page.locator('#validation-dialog details[open]').count(),1);
+  assert.equal(await page.locator('#validation-dialog details[open]').getAttribute('data-field'),'confirm-write');
+  await page.keyboard.press('Escape');
   await page.getByLabel('API 검색').fill('DDK-133');
   await page.locator('#api-list .api-item').first().click();
   await page.screenshot({ path: join(artifactPath, 'console-desktop.png'), fullPage: true });
@@ -69,7 +112,7 @@ try {
   await page.getByRole('heading', { name: '콘솔 로그인' }).waitFor();
   assert.equal((await page.request.get(`http://127.0.0.1:${port}/console/api/catalog`)).status(), 401);
   assert.deepEqual(errors, []);
-  console.log('Browser checks passed: root redirect, quoted plaintext .env login, generated forms, real API error response, write confirmation, desktop/mobile layout, logout.');
+  console.log('Browser checks passed: root redirect, quoted plaintext .env login, generated forms, real API error response, write confirmation, validation modal folds/focus/Escape/mobile, desktop/mobile layout, logout.');
 } finally {
   await browser?.close();
   child.kill('SIGTERM');

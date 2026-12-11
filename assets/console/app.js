@@ -5,6 +5,49 @@
   let catalog = [], schemas = {}, selected, busy = false, lastEditor = 'form', responseText = '', downloadUrl;
   const names = { province:'시·도', district:'시·군·구', phone:'전화번호', date:'날짜', startDate:'시작일', endDate:'종료일', month:'조회 월', startMonth:'시작 월', endMonth:'종료 월', keyword:'검색어', page:'페이지', pageSize:'한 페이지 개수', id:'데이터 ID', orderId:'주문 ID', quoteId:'견적 ID', clientId:'거래처 ID', businessId:'사업장 ID', requestId:'작업 ID', title:'제목', name:'이름', quantity:'수량', amount:'금액', items:'주문 품목', orderDateTime:'주문 일시', fulfillmentMethod:'수령 방법', address:'주소', roadAddress:'도로명 주소', detailedAddress:'상세 주소', receiver:'받는 분', sender:'보내는 분', version:'데이터 버전', fileName:'파일 이름', base64:'파일 데이터 (Base64)', fileBase64:'엑셀 파일', data:'데이터', time:'시간', phoneNumber:'전화번호', scheduledAt:'예약 시각', results:'처리 결과' };
   function el(tag, text, className) { const node=document.createElement(tag); if(text!==undefined)node.textContent=text; if(className)node.className=className; return node; }
+  let validationFields = [], helpOpener;
+  const helpDialog = el('dialog',undefined,'validation-dialog');
+  helpDialog.id='validation-dialog';helpDialog.setAttribute('aria-labelledby','validation-title');helpDialog.setAttribute('aria-describedby','validation-note');
+  const dialogHeader=el('div',undefined,'validation-dialog-header');
+  const dialogTitle=el('h2','입력 검증 조건');dialogTitle.id='validation-title';
+  const closeHelp=el('button','×','validation-close');closeHelp.type='button';closeHelp.setAttribute('aria-label','검증 조건 닫기');
+  dialogHeader.append(dialogTitle,closeHelp);
+  const dialogNote=el('p','현재 화면의 입력 조건을 모두 표시합니다. OpenAPI의 형식·필수·범위 조건이며, 실제 DB 상태·권한·업무 규칙은 실행 시 서버에서 추가 검증합니다.','validation-note');dialogNote.id='validation-note';
+  const dialogSections=el('div',undefined,'validation-sections');
+  helpDialog.append(dialogHeader,dialogNote,dialogSections);document.body.append(helpDialog);
+  closeHelp.addEventListener('click',()=>helpDialog.close());
+  helpDialog.addEventListener('close',()=>{document.documentElement.classList.remove('validation-modal-open');if(helpOpener?.isConnected)helpOpener.focus();});
+  helpDialog.addEventListener('click',event=>{if(event.target!==helpDialog)return;const box=helpDialog.getBoundingClientRect();if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)helpDialog.close();});
+  function showValidation(key,opener) {
+    helpOpener=opener;dialogSections.replaceChildren();dialogTitle.textContent='입력 검증 조건 · '+(selected?.id||'API');
+    let target;
+    for(const field of validationFields){
+      const section=el('details',undefined,'validation-section');section.dataset.field=field.key;
+      const heading=el('summary');heading.append(el('span',field.title),el('small',field.location));
+      section.append(heading);const list=el('ul');
+      list.append(el('li',field.required?'필수 입력':'선택 입력'));
+      for(const line of [...window.TenApiValidation.schemaRules(field.schema,schemas),...(field.notes||[])])list.append(el('li',line));
+      section.append(list);section.open=field.key===key;
+      if(section.open)target=heading;
+      dialogSections.append(section);
+    }
+    document.documentElement.classList.add('validation-modal-open');helpDialog.showModal();
+    requestAnimationFrame(()=>{if(target&&helpDialog.open){target.focus({preventScroll:true});target.scrollIntoView({block:'nearest'});}});
+  }
+  function helpButton(key,title) {
+    const button=el('button','?','validation-help');button.type='button';button.dataset.validationFor=key;button.setAttribute('aria-label',title+' 검증 조건');button.setAttribute('aria-haspopup','dialog');button.setAttribute('aria-controls','validation-dialog');
+    button.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();showValidation(key,button);});return button;
+  }
+  function registerInlineHelp(input,host,field) {
+    validationFields.push({...field,key:input.id});host.querySelector('.validation-help')?.remove();host.append(helpButton(input.id,field.title));
+  }
+  function registerHelp(input,field) {
+    validationFields.push({...field,key:input.id});
+    let row=input.parentElement;
+    if(!row.classList.contains('input-help-row')){row=el('div',undefined,'input-help-row');input.before(row);row.append(input);}
+    row.querySelector('.validation-help')?.remove();
+    row.append(helpButton(input.id,field.title));
+  }
   function resolve(schema) {
     let result=schema||{};
     if(result.$ref)result=schemas[result.$ref.split('/').pop()]||{};
@@ -24,6 +67,7 @@
     return '';
   }
   function control(name, schema, required, location) {
+    const validationSchema=schema;
     schema=resolve(schema);
     const wrapper=el('div');
     if(['object','array'].includes(schema.type))wrapper.className='full';
@@ -45,15 +89,19 @@
     input._schema=schema;
     if(schema.default!==undefined&&schema.default!==null)input.value=typeof schema.default==='object'?JSON.stringify(schema.default):String(schema.default);
     wrapper.append(label,input);
+    let visibleInput=input;
     if(name==='fileBase64'){
       input.type='hidden';input.required=false;
-      const file=el('input');file.type='file';file.accept='.xlsx';file.id=id+'-file';file.setAttribute('aria-label','엑셀 파일 선택');label.htmlFor=file.id;
+      const file=el('input');file.type='file';file.accept='.xlsx';file.id=id+'-file';file.setAttribute('aria-label','엑셀 파일 선택');label.htmlFor=file.id;visibleInput=file;
       file.addEventListener('change',()=>{
         const chosen=file.files[0];if(!chosen){input.value='';return;}
         if(chosen.size>2*1024*1024){file.value='';$('form-error').textContent='엑셀 파일은 2MiB 이하로 선택하세요.';$('form-error').hidden=false;return;}
         const reader=new FileReader();reader.onload=()=>{input.value=String(reader.result).split(',')[1];input.dispatchEvent(new Event('input'));};reader.onerror=()=>{$('form-error').textContent='파일을 읽지 못했습니다.';$('form-error').hidden=false;};reader.readAsDataURL(chosen);
       });wrapper.append(file);
     }
+    const notes=location==='query'?['조회 조건 한 개당 화면 중계 한도: 2,048자']:location==='path'?['주소 값 한 개당 화면 중계 한도: 256자']:[];
+    if(name==='fileBase64')notes.push('화면 파일 선택: XLSX만 지원, 최대 2MiB. 파일 내용은 실행 시 서버가 다시 검사합니다.');
+    registerHelp(visibleInput,{title:names[name]||name,location:location+' · '+name,schema:validationSchema,required,notes});
     const help=description(schema);if(help)wrapper.append(el('p',help,'field-help'));
     input.addEventListener('input',()=>{lastEditor='form';$('confirm-write').checked=false;try{$('body-json').value=JSON.stringify(collect('body'),null,2);}catch{}});
     return wrapper;
@@ -82,7 +130,10 @@
     if(busy)return;
     $('response-empty').hidden=false;$('response-result').hidden=true;$('response-status').textContent='대기 중';$('response-status').className='response-chip';$('response-duration').textContent='— ms';$('copy-response').disabled=true;responseText='';
     if(downloadUrl){URL.revokeObjectURL(downloadUrl);downloadUrl=undefined;}
-    selected=item;lastEditor='form';renderList();$('form-error').hidden=true;
+    if(helpDialog.open)helpDialog.close();validationFields=[];
+    selected=item;lastEditor='form';renderList();
+    $('search').parentElement.querySelector('kbd')?.remove();
+    registerInlineHelp($('search'),$('search').parentElement,{title:'검색어',location:'화면 · API 목록 검색',schema:{type:'string'},required:false,notes:['API 이름·ID·경로를 검색합니다. 비워 두면 전체 목록을 표시합니다.','이 검색어는 업무 API에 전송하지 않습니다.']});$('form-error').hidden=true;
     $('method').textContent=item.method;$('method').className='method'+(item.mutation?' write':' get');
     $('operation-id').textContent=item.id;$('operation-title').textContent=item.title;$('operation-path').textContent=item.path;
     $('effect').textContent=item.mutation?'실제 데이터 변경':'조회 · 미리보기';$('effect').className='effect'+(item.mutation?' write':'');
@@ -100,6 +151,10 @@
     $('version-header').hidden=!item.parameters.some(p=>p.in==='header'&&p.name.toLowerCase()==='if-match');
     $('if-match').value='';$('if-match').required=false;$('idempotency-key').value=crypto.randomUUID();
     $('write-confirm').hidden=!item.mutation;$('confirm-write').checked=false;$('execute').disabled=false;
+    registerHelp($('body-json'),{title:'요청 본문 JSON',location:'body · JSON 전체',schema:item.body||false,required:!!item.body,notes:item.body?['유효한 JSON으로 입력합니다. API는 허용하지 않은 필드를 거부합니다.','화면 중계 요청 전체의 JSON 전송 한도: 3MiB. 큰 정수·금액은 문자열로 입력하세요.','서버 JSON 입력 검사: 최대 중첩 깊이 32, 검사 노드 최대 20,000개.']:['이 API에는 JSON 본문이 없으며 이 칸의 내용은 전송하지 않습니다.']});
+    if(item.mutation)registerHelp($('idempotency-key'),{title:'중복 방지 키',location:'header · Idempotency-Key',schema:{type:'string',minLength:1,maxLength:128,pattern:'^[\\x21-\\x7e]{1,128}$'},required:true,notes:['공백 없는 ASCII 문자만 사용합니다.','같은 요청 재시도는 같은 키·본문을 사용합니다. 다른 본문에 같은 키를 사용하면 409입니다.']});
+    if(!$('version-header').hidden)registerHelp($('if-match'),{title:'데이터 버전',location:'header · If-Match',schema:{type:'string',minLength:1,maxLength:256},required:item.parameters.some(p=>p.in==='header'&&p.name.toLowerCase()==='if-match'&&p.required),notes:['상세 조회 응답의 version 값을 그대로 입력합니다. 원본이 변경되었으면 409입니다.']});
+    if(item.mutation)registerInlineHelp($('confirm-write'),$('write-confirm'),{title:'실제 데이터 변경 확인',location:'화면 · confirmation',schema:{type:'boolean',const:true},required:true,notes:['확인란을 직접 선택해야 저장·수정·삭제 요청이 실행됩니다.']});
     if(location.hash!=='#'+item.id)history.replaceState(null,'','#'+item.id);
   }
   async function api(url,options={}) {

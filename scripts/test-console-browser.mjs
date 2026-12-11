@@ -35,8 +35,9 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1050 } });
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  await page.goto(`http://127.0.0.1:${port}/console`);
+  await page.goto(`http://127.0.0.1:${port}/`);
   await page.getByRole('heading', { name: '콘솔 로그인' }).waitFor();
+  assert.equal(new URL(page.url()).pathname, '/console/login');
   await page.screenshot({ path: join(artifactPath, 'login-desktop.png'), fullPage: true });
   await page.getByLabel('관리자 아이디').fill('console-reviewer');
   await page.getByLabel('비밀번호', { exact: true }).fill(password);
@@ -67,7 +68,7 @@ try {
   await page.getByRole('heading', { name: '콘솔 로그인' }).waitFor();
   assert.equal((await page.request.get(`http://127.0.0.1:${port}/console/api/catalog`)).status(), 401);
   assert.deepEqual(errors, []);
-  console.log('Browser checks passed: login, generated forms, real API error response, write confirmation, desktop/mobile layout, logout.');
+  console.log('Browser checks passed: root redirect, login, generated forms, real API error response, write confirmation, desktop/mobile layout, logout.');
 } finally {
   await browser?.close();
   child.kill('SIGTERM');

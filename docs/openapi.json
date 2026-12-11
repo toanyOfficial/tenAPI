@@ -55,6 +55,7 @@
     },
     "/": {
       "get": {
+        "description": "Local readiness probe: 200/503. GET requests explicitly preferring text/html redirect to /console; Accept */*, JSON, or omitted headers retain readiness.",
         "operationId": "HealthController_root",
         "parameters": [],
         "responses": {
@@ -64,6 +65,17 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HealthResponseDto"
+                }
+              }
+            }
+          },
+          "302": {
+            "description": "HTML browser navigation to /console",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string",
+                  "example": "/console"
                 }
               }
             }
@@ -79,6 +91,7 @@
             }
           }
         },
+        "summary": "",
         "tags": [
           "health"
         ]

@@ -42,3 +42,26 @@ test('local calls need no registered key; caller metadata and business role chec
   for(const path of Object.values(api.paths))for(const operation of Object.values(path??{}))if(operation&&typeof operation==='object'&&'responses'in operation){assert.ok(!('401'in operation.responses));assert.ok(!('security'in operation));}
  }finally{await app.close();}
 });
+
+test('browser home navigation redirects through the proxy while curl/JSON readiness stays unchanged',async()=>{
+ let healthy=true;const app=await fixture(async()=>healthy);
+ try{
+  for(const ready of [true,false]){
+   healthy=ready;
+   for(const accept of [undefined,'*/*','application/json','text/*','text/html;q=0, application/json','application/json, text/html;q=0.5']){
+    let probe=request(app.getHttpServer()).get('/');if(accept!==undefined)probe=probe.set('Accept',accept);
+    const response=await probe.expect(ready?200:503);assert.equal(response.headers.location,undefined);assert.match(response.headers['content-type']!,/application\/json/);assert.match(response.headers.vary!,/Accept/);
+   }
+   for(const accept of ['text/html','text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8']){
+    await request(app.getHttpServer()).get('/').set('Accept',accept).expect(302).expect('Location','/console');
+    await request(app.getHttpServer()).get('/').set('Accept',accept).set('X-Forwarded-Proto','https').expect(302).expect('Location','/console').expect('Cache-Control','no-store');
+   }
+   await request(app.getHttpServer()).get('/health/ready').set('Accept','text/html').expect(ready?200:503);
+  }
+  assert.ok(openApi(app).paths['/']?.get?.responses['302']);
+  await request(app.getHttpServer()).head('/').set('Accept','text/html').expect(503);
+  await request(app.getHttpServer()).get('/health/live').set('Accept','text/html').expect(200);
+  await request(app.getHttpServer()).get('/api/v1/dandorak/public/menu').set('Accept','text/html').set('X-Forwarded-Proto','https').expect(403);
+  await request(app.getHttpServer()).get('/').set('Accept','application/json').set('X-Forwarded-Proto','https').expect(403);
+ }finally{await app.close();}
+});

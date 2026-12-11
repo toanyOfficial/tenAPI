@@ -1,5 +1,42 @@
 # 서비스·사용자 인증 계약
 
+## 처음 설정하는 사람을 위한 설명
+
+DB 접속과 API 호출 인증은 서로 다른 단계입니다.
+
+```text
+고객 브라우저 → OPS의 Next.js 서버 → tenAPI → MySQL
+                기존 로그인 확인     API 호출 검증  DB 계정 사용
+```
+
+`DB_USER/DB_PASSWORD`는 tenAPI가 MySQL에 로그인하는 정보입니다. `API_CLIENTS_JSON`의 id/secret은 OPS 같은 호출 서버를 tenAPI에 등록하는 정보입니다. 카드 암호화 키는 DB에 저장할 카드번호를 암호화하는 용도이며 이 두 종류의 인증 정보와도 별개입니다.
+
+예를 들어 OPS 하나를 등록할 때는 다음 순서로 준비합니다.
+
+1. 서비스 ID를 `dandorak-ops`처럼 정합니다. 기존 DB 사용자명이나 고객 ID가 아닙니다.
+2. 서버 터미널에서 `node -p "require('node:crypto').randomBytes(32).toString('hex')"`로 서비스 전용 비밀값을 한 번 생성합니다. 이 명령은 값을 출력할 뿐 파일을 변경하지 않습니다.
+3. tenAPI의 `API_CLIENTS_JSON`에 아래 구조로 등록합니다. 자리표시자는 생성한 값으로 바꾸고 JSON 전체를 한 줄로 작성합니다. 기존 `API_CLIENTS_JSON=[]` 설정을 대체합니다.
+
+```dotenv
+API_CLIENTS_JSON='[{"id":"dandorak-ops","secret":"<생성한 OPS 전용 비밀값>","domains":["dandorak"],"roles":["ADMIN","CUSTOMER"],"scopes":["DDK-004","DDK-056","DDK-064"],"businessIds":[]}]'
+```
+
+| 항목 | 넣는 내용과 의미 |
+|---|---|
+| id | 호출 서버의 고유 이름. OPS 서버가 서명할 때도 같은 이름 사용 |
+| secret | 위에서 생성한 무작위 비밀값. tenAPI와 해당 OPS 서버만 보관 |
+| domains | 이번 연계는 `["dandorak"]`. DB 이름이나 웹 도메인이 아님 |
+| roles | 해당 서버가 전달할 수 있는 역할의 상한. ADMIN=관리자, CUSTOMER=고객 |
+| scopes | 사용할 API의 ID 목록. 역할에 ADMIN이 있어도 등록하지 않은 API는 호출 불가 |
+| businessIds | 마케팅 데이터에 접근할 때의 `sp_business.id` 문자열 목록. 일반 주문의 사업장 선택값이 아님 |
+
+위 예시의 세 API는 각각 지역 정책 조회(004), 주문 상세 조회(056), 주문 등록(064)입니다. OPS 전체 기능을 허용하는 설정은 아니며, 연계할 기능에 필요한 API를 [추적표](dandorak-coverage.md)와 대조해 추가합니다. 마케팅 API를 쓰지 않으면 businessIds는 비워 둘 수 있지만, 마케팅 API를 호출할 때는 허용 사업장 ID와 해당 API scope가 모두 필요합니다.
+
+4. OPS 서버에도 같은 서비스 ID와 secret을 **서버 전용 환경 설정**으로 등록합니다. 예를 들어 뒤의 호출 예시는 `TENAPI_SERVICE_ID`, `TENAPI_SERVICE_SECRET`, `TENAPI_BASE_URL`을 사용합니다. 이 키들은 OPS 측 키이며 tenAPI가 직접 읽는 설정 키는 아닙니다. 기존 OPS 코드의 실제 API 연계 작업은 별도로 필요합니다.
+5. OPS 서버가 매 호출 시 기존 로그인 세션을 확인하고 사용자 식별자·검증된 전화번호·실제 역할을 JWT에 넣어 서명합니다. JWT는 최대 5분짜리 호출 증명이며 이 토큰 자체를 `.env`에 고정해서 넣는 방식이 아닙니다. tenAPI는 서명·서비스 권한·역할과 DB에 저장된 주문 소유권을 검사합니다.
+
+관리자/고객 두 역할을 설정했다고 모든 고객이 관리자가 되는 것은 아닙니다. OPS가 브라우저에서 받은 관리자 플래그를 그대로 서명하면 안 되며 실제 로그인 세션의 역할을 사용해야 합니다. 서비스 id/secret 등록만으로 기존 로그인 연계가 자동 완성되지는 않습니다. 뒤의 서버 코드 예시가 이 연계를 설명합니다.
+
 ## 신뢰 경계
 
 tenAPI는 TLS 위에서 인증된 웹 **서버**의 JWT를 검증합니다. 브라우저는 기존 Next.js 서버의 세션을 사용합니다. Next.js 서버가 세션에서 확인한 사용자 식별자·전화번호·역할로 짧은 JWT를 생성하고 tenAPI를 호출합니다. 브라우저가 보낸 `user_id`, `tenant_id`, 관리자 플래그를 이 값으로 복사하면 안 됩니다. tenAPI에는 로그인·비밀번호·토큰 발급 API가 없습니다.

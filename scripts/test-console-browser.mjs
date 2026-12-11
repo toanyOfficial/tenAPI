@@ -1,10 +1,10 @@
 // Runs a real compiled server with a temporary administrator and DB disabled. Never uses a project .env.
 import { chromium } from '@playwright/test';
 import { spawn } from 'node:child_process';
-import { createHmac, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:net';
 import { once } from 'node:events';
-import { mkdtemp, mkdir, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -16,9 +16,10 @@ await once(reservation, 'listening');
 const port = reservation.address().port;
 await new Promise(resolve => reservation.close(resolve));
 const cwd = await mkdtemp(join(tmpdir(), 'tenapi-console-browser-'));
-const secret = randomBytes(32).toString('hex'), password = randomBytes(24).toString('hex');
+const secret = randomBytes(32).toString('hex'), password = randomBytes(24).toString('hex') + '@#';
+await writeFile(join(cwd, '.env'), `ADMIN_ID=console-reviewer\nADMIN_PASSWORD='${password}'\nSESSION_SECRET=${secret}\n`, { mode: 0o600 });
 const child = spawn(process.execPath, [resolve('dist/main.js')], {
-  cwd, env: { PATH: process.env.PATH, NODE_ENV: 'test', PORT: String(port), DB_ENABLED: 'false', ADMIN_ID: 'console-reviewer', SESSION_SECRET: secret, ADMIN_PASSWORD: 'hmac-sha256:' + createHmac('sha256', secret).update(password).digest('hex') }, stdio: ['ignore','pipe','pipe'],
+  cwd, env: { PATH: process.env.PATH, NODE_ENV: 'test', PORT: String(port), DB_ENABLED: 'false' }, stdio: ['ignore','pipe','pipe'],
 });
 const ended = once(child, 'exit');
 let browser;
@@ -68,7 +69,7 @@ try {
   await page.getByRole('heading', { name: '콘솔 로그인' }).waitFor();
   assert.equal((await page.request.get(`http://127.0.0.1:${port}/console/api/catalog`)).status(), 401);
   assert.deepEqual(errors, []);
-  console.log('Browser checks passed: root redirect, login, generated forms, real API error response, write confirmation, desktop/mobile layout, logout.');
+  console.log('Browser checks passed: root redirect, quoted plaintext .env login, generated forms, real API error response, write confirmation, desktop/mobile layout, logout.');
 } finally {
   await browser?.close();
   child.kill('SIGTERM');

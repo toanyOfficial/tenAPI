@@ -16,7 +16,9 @@ SESSION_SECRET=생성한무작위비밀값
 2. `npm run admin:password`를 실행하고 관리자 비밀번호를 숨김 입력합니다. 12~1024자이며 셸 인자에 비밀번호를 넣지 않습니다. 출력된 `scrypt:...` 한 줄을 ADMIN_PASSWORD에 넣습니다. 이 값은 로그인 창에 입력할 비밀번호가 아닙니다.
 3. 화면의 로그인 창에는 ADMIN_ID와 **해시 생성 때 입력한 원래 비밀번호**를 입력합니다. 서버 재시작 후 설정이 적용됩니다. 이 개발 작업에서는 운영 파일 수정이나 재시작을 실행하지 않습니다.
 
-첨부 지침과 같은 `hmac-sha256:<64자리 소문자 hex>`도 검증합니다. 해당 방식으로 만들려면 SESSION_SECRET 설정 후 `npm run admin:password -- --hmac`를 사용합니다. HMAC 방식은 SESSION_SECRET이 바뀌면 검증값도 다시 만들어야 합니다. 평문 비밀번호 저장은 지원하지 않습니다. 신규 설정에는 느린 비밀번호 전용 KDF인 scrypt(N=32768,r=8,p=1,무작위 16바이트 salt)를 권장합니다.
+첨부 지침과 같은 `hmac-sha256:<64자리 소문자 hex>`도 검증합니다. 해당 방식으로 만들려면 SESSION_SECRET 설정 후 `npm run admin:password -- --hmac`를 사용합니다. HMAC 방식은 SESSION_SECRET이 바뀌면 검증값도 다시 만들어야 합니다. 기존 설정과의 호환을 위해 1~1024자의 비어 있지 않은 평문 비밀번호도 지원합니다(줄바꿈 불가). 잘못된 scrypt:/hmac-sha256: 형식은 평문으로 우회하지 않습니다. 신규 설정에는 느린 비밀번호 전용 KDF인 scrypt(N=32768,r=8,p=1,무작위 16바이트 salt)를 권장합니다.
+
+평문을 사용하는 경우 `ADMIN_PASSWORD='사용할 비밀번호'`처럼 따옴표로 감쌉니다. 특히 #는 따옴표 밖에서 주석 시작으로 처리되므로, 따옴표 없이 입력하면 뒤쪽이 잘려 실제 비밀번호와 달라집니다. 로그인 창에는 따옴표 없이 원래 비밀번호를 입력합니다. 해시로 전환하려면 12자 이상의 비밀번호로 CLI를 실행해 저장값을 교체합니다. CLI는 항상 12자 이상을 요구하므로 짧은 기존 평문에서 전환할 때는 비밀번호도 함께 변경합니다.
 
 세 값이 없거나 형식이 잘못되면 화면만 503으로 닫힙니다. 기존 내부 API와 root/DB readiness는 관리자 설정에 의존하지 않습니다. 로그인은 사용자 DB를 조회하지 않아 DB 장애 상태에서도 가능하며, 화면에서 준비되지 않은 연결 상태를 확인할 수 있습니다.
 
@@ -71,7 +73,7 @@ npm run test:mysql
 npm run test:browser
 ```
 
-브라우저 테스트는 별도 임시 관리자와 DB 비활성 프로세스를 실행합니다. Playwright와 로컬 Chromium을 사용하며 브라우저가 없다면 `npx playwright install chromium`으로 개발 환경에 설치합니다. 실행 파일 경로는 PLAYWRIGHT_CHROMIUM_EXECUTABLE로 지정할 수 있습니다(개발 테스트 전용). 캡처는 `.test-results/console`에 남습니다. 실제 DB 성공 호출·확인된 쓰기·동일 키 재실행은 제공 DDL 기반의 별도 격리 MySQL 테스트에서 확인합니다. 운영 DB 정보는 테스트에 사용하지 않습니다.
+브라우저 테스트는 별도 임시 .env의 # 포함 평문 관리자와 DB 비활성 프로세스를 실행합니다. Playwright와 로컬 Chromium을 사용하며 브라우저가 없다면 `npx playwright install chromium`으로 개발 환경에 설치합니다. 실행 파일 경로는 PLAYWRIGHT_CHROMIUM_EXECUTABLE로 지정할 수 있습니다(개발 테스트 전용). 캡처는 `.test-results/console`에 남습니다. 실제 DB 성공 호출·확인된 쓰기·동일 키 재실행은 제공 DDL 기반의 별도 격리 MySQL 테스트에서 확인합니다. 운영 DB 정보는 테스트에 사용하지 않습니다.
 
 ## 화면 서버 API 계약
 

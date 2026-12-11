@@ -9,7 +9,7 @@ import { isLoopback } from '../internal/request-context';
 import { implementedContracts } from '../dandorak/api/contract';
 import { specification } from '../dandorak/spec/catalog';
 import { ConsoleSessionStore } from './session-store';
-import { equalText, validPasswordHash, verifyPassword } from './password';
+import { equalText, validPasswordSetting, verifyPassword } from './password';
 import { consolePage, loginPage } from './views';
 
 declare module 'express-session' {
@@ -57,7 +57,7 @@ export function installConsole(app: INestApplication, document: () => OpenAPIObj
   const adminId = process.env.ADMIN_ID ?? '';
   const password = process.env.ADMIN_PASSWORD ?? '';
   const secret = process.env.SESSION_SECRET ?? '';
-  const configured = /^[^\r\n\0]{1,96}$/.test(adminId) && validPasswordHash(password) && Buffer.byteLength(secret) >= 32;
+  const configured = /^[^\r\n\0]{1,96}$/.test(adminId) && validPasswordSetting(password) && Buffer.byteLength(secret) >= 32;
   // Missing console credentials close only the UI; DB readiness and internal business APIs stay independent.
   router.use((_req, res, next) => {
     if (!configured) { res.status(503).type('html').send('<!doctype html><html lang="ko"><meta charset="utf-8"><title>콘솔 설정 필요</title><h1>콘솔 로그인이 아직 설정되지 않았습니다.</h1><p>서버 관리자에게 관리자 계정 설정을 요청하세요.</p></html>'); return; }

@@ -4,31 +4,32 @@ import assert from 'node:assert/strict';
 import { createHmac, randomBytes } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { parse as parseEnv } from 'dotenv';
 import { Test } from '@nestjs/testing';
 import supertest from 'supertest';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/application';
-import { verifyPassword, validPasswordHash } from '../src/console/password';
+import { verifyPassword, validPasswordHash, validPasswordSetting } from '../src/console/password';
 import { ConsoleSessionStore } from '../src/console/session-store';
 
 const secret = 'test-session-secret-'.repeat(3);
 const password = 'console-test-password';
 const hash = 'hmac-sha256:' + createHmac('sha256', secret).update(password).digest('hex');
 function csrf(html: string): string { const match = /(?:name="csrf" value|data-csrf)="([a-f0-9]{64})"/.exec(html); assert.ok(match); return match[1]!; }
-async function fixture(configured = true) {
+async function fixture(configured = true, stored = hash) {
   process.env.ADMIN_ID = configured ? 'operator' : '';
-  process.env.ADMIN_PASSWORD = configured ? hash : '';
+  process.env.ADMIN_PASSWORD = configured ? stored : '';
   process.env.SESSION_SECRET = configured ? secret : '';
   const module = await Test.createTestingModule({ imports: [AppModule] }).compile();
   const app = module.createNestApplication({ logger: false });
   configureApp(app); await app.listen(0, '127.0.0.1');
   return app;
 }
-async function login(app: Awaited<ReturnType<typeof fixture>>) {
+async function login(app: Awaited<ReturnType<typeof fixture>>, plain = password) {
   const agent = supertest.agent(app.getHttpServer());
   const form = await agent.get('/console/login').expect(200);
   const before = form.headers['set-cookie']?.[0];
-  const response = await agent.post('/console/login').type('form').send({ csrf: csrf(form.text), admin_id: 'operator', admin_password: password }).expect(303);
+  const response = await agent.post('/console/login').type('form').send({ csrf: csrf(form.text), admin_id: 'operator', admin_password: plain }).expect(303);
   assert.notEqual(response.headers['set-cookie']?.[0]?.split(';')[0], before?.split(';')[0]);
   const page = await agent.get('/console').expect(200);
   return { agent, csrf: csrf(page.text), response };
@@ -100,11 +101,11 @@ test('repeated failed logins are bounded for the single shared administrator', a
     await agent.post('/console/login').type('form').send({csrf:token,admin_id:'operator',admin_password:password}).expect(429);
   } finally { await app.close(); }
 });
-test('CLI hashes a password from stdin; scrypt and compatible HMAC verify without plaintext fallback', async () => {
+test('CLI hashes a password from stdin; scrypt and compatible HMAC verify alongside explicit plaintext compatibility', async () => {
   const child=spawn(process.execPath,['scripts/hash-admin-password.mjs'],{stdio:['pipe','pipe','pipe']});
   let output='';child.stdout.on('data',chunk=>output+=String(chunk));child.stdin.end(password+'\n');const [code]=await once(child,'exit');assert.equal(code,0);
   assert.ok(validPasswordHash(output.trim()));assert.equal(await verifyPassword(password,output.trim(),secret),true);assert.equal(await verifyPassword('incorrect',output.trim(),secret),false);
-  assert.equal(await verifyPassword(password,hash,secret),true);assert.equal(await verifyPassword(password,hash,'changed-secret'),false);assert.equal(await verifyPassword(password,password,secret),false);
+  assert.equal(await verifyPassword(password,hash,secret),true);assert.equal(await verifyPassword(password,hash,'changed-secret'),false);assert.equal(await verifyPassword(password,password,secret),true);
 });
 test('server session store expires idle sessions and evicts old sessions within a fixed memory bound', () => {
   const store = new ConsoleSessionStore();const original=Date.now;let now=1000;
@@ -116,4 +117,24 @@ test('server session store expires idle sessions and evicts old sessions within 
     store.get('2000',(error,value)=>{assert.equal(error,null);assert.ok(value);});
     now+=31*60*1000;store.get('2000',(error,value)=>{assert.equal(error,null);assert.equal(value,null);});
   } finally {Date.now=original;}
+});
+
+test('quoted legacy plaintext containing # enables console login without weakening malformed-hash rejection', async () => {
+  const plain = 'legacy-sample@#';
+  const config = parseEnv("ADMIN_PASSWORD='" + plain + "'\n");
+  assert.equal(config.ADMIN_PASSWORD, plain);
+  assert.notEqual(parseEnv('ADMIN_PASSWORD=' + plain).ADMIN_PASSWORD, plain);
+  assert.equal(validPasswordSetting(config.ADMIN_PASSWORD!), true);
+  assert.equal(await verifyPassword('different-value', plain, secret), false);
+  for (const value of ['', '  ', 'line\nbreak', 'scrypt:broken', 'hmac-sha256:broken', 'HMAC-SHA256:broken']) {
+    assert.equal(validPasswordSetting(value), false);
+    assert.equal(await verifyPassword(value, value, secret), false);
+  }
+  const app = await fixture(true, config.ADMIN_PASSWORD!);
+  try {
+    const logged = await login(app, plain);
+    await logged.agent.get('/console/api/catalog').expect(200);
+    const page = await logged.agent.get('/console').expect(200);
+    assert.ok(!page.text.includes(plain));
+  } finally { await app.close(); }
 });

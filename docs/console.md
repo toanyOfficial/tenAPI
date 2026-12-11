@@ -1,6 +1,6 @@
 # 일반 사용자를 위한 API 테스트 화면
 
-브라우저에서 `/console`에 접속하면 로그인 후 API를 선택하고 값을 입력해 실제 동작을 확인할 수 있습니다. UI/채널 업무를 이곳으로 이전하는 기능은 아니며 운영자가 API의 요청·응답을 확인하는 도구입니다.
+브라우저에서 사이트 첫 주소(`/`)에 접속하면 `/console`을 거쳐 로그인 화면으로 자동 이동합니다. 이미 로그인했다면 콘솔을 표시합니다. `/console` 직접 접속도 지원하며 로그인 후 API를 선택하고 값을 입력해 실제 동작을 확인할 수 있습니다. UI/채널 업무를 이곳으로 이전하는 기능은 아니며 운영자가 API의 요청·응답을 확인하는 도구입니다.
 
 ## 처음 설정하기
 
@@ -49,7 +49,7 @@ console.example.com {
         reverse_proxy 127.0.0.1:3900
     }
     handle / {
-        redir /console 302
+        reverse_proxy 127.0.0.1:3900
     }
     handle {
         respond "Not found" 404
@@ -57,7 +57,7 @@ console.example.com {
 }
 ```
 
-`/api/v1/*`, `/health/*`를 이 공개 프록시로 연결하지 않습니다. 애플리케이션의 GET `/`는 기존 배포 도구용 readiness 그대로 유지하며 외부 사이트의 `/`만 Caddy가 콘솔로 안내합니다. UI 라우터만 loopback 프록시의 X-Forwarded-Proto를 HTTPS 쿠키 판정에 사용합니다. 기존 업무 API는 전달 헤더 거부와 localhost 접속 계약을 유지합니다. 다른 호스트의 Caddy가 tenAPI에 직접 연결하는 구성은 지원하지 않습니다.
+`/api/v1/*`, `/health/*`를 이 공개 프록시로 연결하지 않습니다. 애플리케이션의 GET `/`는 Accept에 text/html을 명시하고 HTML을 우선하는 브라우저 요청만 /console로 안내합니다. 헤더가 없거나 */* 또는 application/json인 localhost 배포 상태 검사는 기존 readiness의 200/503을 그대로 반환합니다. /health/live와 /health/ready도 그대로 유지합니다. Caddy가 이미 /를 /console로 redirect하도록 설정된 경우에도 동작하며 이 수정에 필수적인 Caddy 변경은 없습니다. UI 라우터만 loopback 프록시의 X-Forwarded-Proto를 HTTPS 쿠키 판정에 사용합니다. 기존 업무 API는 전달 헤더 거부와 localhost 접속 계약을 유지합니다. 다른 호스트의 Caddy가 tenAPI에 직접 연결하는 구성은 지원하지 않습니다.
 
 공개 접속은 HTTPS를 사용해야 합니다. 로컬 HTTP 개발에서는 Secure가 없는 세션 쿠키를, HTTPS 프록시에서는 Secure 쿠키를 설정합니다. Caddy 기본 Host 전달과 X-Forwarded-Proto 설정을 유지합니다. 콘솔 로그인은 Codex 자동 접속 경로나 외부 프로젝트용 API 인증을 제공하는 기능이 아닙니다.
 

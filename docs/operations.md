@@ -29,7 +29,7 @@ appuser의 Node/npm 경로를 확인합니다. candidate 설치·빌드는 운�
 NODE_ENV=production PORT=3900 npm start
 ```
 
-동일 호스트의 웹 서버에서 직접 호출합니다. 업무 API를 공개 Caddy 프록시에 연결하면 이 신뢰 경계를 깨므로 연결하지 않습니다. 로그인한 브라우저 UI의 /console 경로만 별도 HTTPS 연결할 수 있습니다([화면 안내](console.md)). 전달 헤더가 있는 요청은 거부하지만 헤더를 제거한 프록시까지 자동 구별하지는 못합니다. 컨테이너 내부 localhost와 호스트 localhost는 다르며 외부/Codex 접근도 이번 단계에서 지원하지 않습니다.
+동일 호스트의 웹 서버에서 직접 호출합니다. 업무 API를 공개 Caddy 프록시에 연결하면 이 신뢰 경계를 깨므로 연결하지 않습니다. 브라우저 첫 주소 /의 HTML 안내와 로그인한 UI의 /console 경로만 별도 HTTPS 연결할 수 있습니다([화면 안내](console.md)). 전달 헤더가 있는 요청은 거부하지만 헤더를 제거한 프록시까지 자동 구별하지는 못합니다. 컨테이너 내부 localhost와 호스트 localhost는 다르며 외부/Codex 접근도 이번 단계에서 지원하지 않습니다.
 
 운영 실행은 `NODE_ENV=production`도 실행 환경에서 지정합니다. 생략하면 애플리케이션 기본값은 development이며 운영 로그 동작이 달라집니다. 포트는 실행 환경의 PORT를 사용합니다. `DB_HOST`는 별도의 DB 접속 주소이므로 API의 로컬 listen 주소와 혼동하지 않습니다.
 
@@ -41,7 +41,7 @@ MySQL 9.4의 caching_sha2_password 최초 인증 및 캐시 초기화 후 재인
 
 이 변경으로 운영 DB의 접속 설정이나 공개 포트가 변경되지는 않습니다. 다른 프로젝트가 같은 DB를 사용하는 기존 접속도 변경하지 않습니다. API의 localhost 제한과 카드 저장 암호화는 별개의 기능입니다.
 
-연결 pool=10, 대기 큐 없음, 연결 3초, 질의 2초, 서버 SELECT 1.8초, InnoDB 잠금 대기 2초입니다. DB/필요 스키마가 준비되면 root와 /health/ready=200, 실패 시 503입니다. /health/live는 DB 일시 장애와 독립적입니다. `/api/v1/health/ready`는 DDK-134 localhost 내부 DB 검사입니다. 상태 응답의 내부 오류/주소/비밀은 노출하지 않습니다. 업무 API의 외부/Codex 직접 연결은 별도 후속 작업입니다.
+연결 pool=10, 대기 큐 없음, 연결 3초, 질의 2초, 서버 SELECT 1.8초, InnoDB 잠금 대기 2초입니다. DB/필요 스키마가 준비되면 localhost의 일반 상태 검사 요청(Accept 없음·*/*·application/json)에 root와 /health/ready=200, 실패 시 503입니다. 브라우저의 HTML 우선 GET /는 /console로 이동하며, /health/ready 자체는 HTML 요청에서도 readiness를 그대로 반환합니다. /health/live는 DB 일시 장애와 독립적입니다. `/api/v1/health/ready`는 DDK-134 localhost 내부 DB 검사입니다. 상태 응답의 내부 오류/주소/비밀은 노출하지 않습니다. 업무 API의 외부/Codex 직접 연결은 별도 후속 작업입니다.
 
 SIGTERM 시 readiness를 내리고 HTTP와 DB 연결을 정리하며 최종 종료 상한은 25초입니다(systemd 30초 미만). 요청/헤더/keepalive 제한은 15/10/5초입니다. 이 배포 도구는 기존 서비스 중단 후 산출물을 교체하므로 **짧은 중단이 발생할 수 있습니다**. 무중단을 보장하지 않습니다. 명령 300초/전체 600초 준수 여부는 실제 배포 환경에서도 확인해야 합니다. PM2/nohup/Docker를 운영 필수 계층으로 추가하지 않습니다.
 

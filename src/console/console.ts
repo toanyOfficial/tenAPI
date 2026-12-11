@@ -29,6 +29,20 @@ interface Entry { id: string; path: string; method: string; title: string; domai
 const jsonError = (res: Response, status: number, message: string): void => { res.status(status).json({ error: { message } }); };
 
 export function installConsole(app: INestApplication, document: () => OpenAPIObject): void {
+  // Browser navigation and the deploy tool share /. Redirect only explicit HTML
+  // requests; curl's */* and JSON probes must keep the original readiness status.
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    if (req.method === 'GET' && req.path === '/') {
+      res.vary('Accept');
+      const explicitHtml = /(?:^|,)\s*text\/html(?:\s*;|\s*,|\s*$)/i.test(req.headers.accept ?? '');
+      if (explicitHtml && req.accepts(['html', 'json']) === 'html' && isLoopback(req.socket.remoteAddress)) {
+        res.set('Cache-Control', 'no-store');
+        res.redirect(302, '/console');
+        return;
+      }
+    }
+    next();
+  });
   const router = Router();
   router.use((req, res, next) => {
     if (!isLoopback(req.socket.remoteAddress)) { jsonError(res, 403, '허용되지 않은 접속입니다.'); return; }

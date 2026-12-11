@@ -1,5 +1,5 @@
 import { Controller, Get, Injectable, ServiceUnavailableException } from '@nestjs/common';
-import { ApiOkResponse, ApiServiceUnavailableResponse, ApiTags } from '@nestjs/swagger';
+import { ApiFoundResponse, ApiOkResponse, ApiOperation, ApiServiceUnavailableResponse, ApiTags } from '@nestjs/swagger';
 import { DatabaseReadiness, databaseBudgets } from '../database/database';
 import { HealthResponseDto, ErrorResponseDto } from '../common/dto';
 @Injectable()
@@ -31,6 +31,8 @@ export class HealthController {
     return { status: 'ok' };
   }
   @Get() @ApiOkResponse({ type: HealthResponseDto })
+  @ApiOperation({ description: 'Local readiness probe: 200/503. GET requests explicitly preferring text/html redirect to /console; Accept */*, JSON, or omitted headers retain readiness.' })
+  @ApiFoundResponse({ description: 'HTML browser navigation to /console', headers: { Location: { schema: { type: 'string', example: '/console' } } } })
   @ApiServiceUnavailableResponse({ type: ErrorResponseDto })
   root(): Promise<HealthResponseDto> { return this.ready(); }
 }

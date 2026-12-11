@@ -4,7 +4,7 @@
 
 ## 최종 결과
 
-2026-12-11 실행: npm ci·typecheck·운영 DB/비밀 없는 build 통과. 단위/HTTP 통합/프로세스 e2e 41개, 격리 MySQL 34개 모두 통과(실패 0). HTTP 118개·내부 작업 8개 응답/동작을 검증했습니다. Playwright의 데스크톱/모바일 로그인·폼 입력·실제 503 응답·쓰기 확인·로그아웃 시나리오도 통과했습니다. npm audit 취약점 0건. OpenAPI 재생성 및 현재 소스 해시와 검증 보고서의 일치도 확인했습니다.
+2026-12-11 실행: npm ci·typecheck·운영 DB/비밀 없는 build 통과. 단위/HTTP 통합/프로세스 e2e 42개, 격리 MySQL 34개 모두 통과(실패 0). HTTP 118개·내부 작업 8개 응답/동작을 검증했습니다. Playwright의 첫 주소 자동 이동·데스크톱/모바일 로그인·폼 입력·실제 503 응답·쓰기 확인·로그아웃 시나리오도 통과했습니다. npm audit 취약점 0건. OpenAPI 재생성 및 현재 소스 해시와 검증 보고서의 일치도 확인했습니다.
 
 ## 실행 환경과 명령
 
@@ -43,6 +43,10 @@ npm audit
 - 테스트 DB 컨테이너 실제 중단 시 root/readiness=503, liveness=200 유지. 별도 dist/main.js 직접 실행으로 process PORT 적용·127.0.0.1 고정·외부 HOST/HOSTNAME override 무시·.env 실행 설정 무시, SIGTERM 정상 종료/30초 미만 확인.
 
 소켓 주소·전달 헤더 검사와 실제 컴파일 서버의 비-loopback IPv4 접속 거부를 검증했습니다. 공개 프록시를 구축하거나 Codex 외부 연결을 검증한 것은 아닙니다. 산출물은 매 빌드 전 정리하여 삭제한 인증 코드/테스트의 이전 JavaScript가 남지 않도록 했습니다.
+
+## 첫 주소와 배포 검사 구분
+
+GET /의 HTML 우선 브라우저 요청은 /console로 302 이동하고 프록시의 전달 헤더가 있어도 로그인 화면으로 진입합니다. Accept 없음·*/*·application/json 및 HTML보다 JSON 우선인 localhost 요청은 DB 정상 200/장애 503을 유지합니다. HEAD /와 /health/live, /health/ready의 기존 판정, 업무 API의 전달 헤더 거부도 검증했습니다. 실제 Chromium은 /에서 시작해 /console/login에 도착하는지 확인합니다. OpenAPI에 추가된 302 응답도 검사합니다.
 
 ## 테스트 화면 검사
 

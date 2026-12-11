@@ -193,7 +193,7 @@ export class OrderWorkflowService {
     session?: import('../../database/mysql').SqlSession,
     previous?: Snapshot
   ) {
-    const principal = actor(r);
+    const caller = actor(r);
     owner(r, b.phone);
     if ((b.latitude === null) !== (b.longitude === null)) throw new UnprocessableEntityException();
     const checklists = [...new Set(b.checklistIds ?? [])];
@@ -208,9 +208,9 @@ export class OrderWorkflowService {
     if ((await this.catalog.checklist(checklists, session)).length !== checklists.length)
       throw new UnprocessableEntityException();
     const oldMeta = previous ? metadata(previous.header.remarks) : {};
-    if (b.pickupFeeWaived && principal.user.role !== 'ADMIN' && oldMeta.pickupFeeWaived !== true)
+    if (b.pickupFeeWaived && caller.role !== 'ADMIN' && oldMeta.pickupFeeWaived !== true)
       throw new ForbiddenException();
-    if (b.serviceChargeMode === 'MANUAL' && principal.user.role !== 'ADMIN')
+    if (b.serviceChargeMode === 'MANUAL' && caller.role !== 'ADMIN')
       throw new ForbiddenException();
     if (new Set(b.items.map((i) => i.itemId)).size !== b.items.length)
       throw new UnprocessableEntityException();
@@ -220,7 +220,7 @@ export class OrderWorkflowService {
     const current = await this.catalog.items(allIds, session);
     if (current.length !== allIds.length) throw new UnprocessableEntityException();
     const byId = new Map(current.map((i) => [String(i.id), i]));
-    if (principal.user.role !== 'ADMIN') {
+    if (caller.role !== 'ADMIN') {
       const allowed = new Set(
         (await this.catalog.layout(b.phone, session)).map((i) => String(i.itemId))
       );
@@ -382,7 +382,7 @@ export class OrderWorkflowService {
     intRange(total.toString(), 0n, 2147483647n);
     const slot = orderSlot(utcOrderTime(b.orderDateTime));
     if (
-      principal.user.role === 'CUSTOMER' &&
+      caller.role === 'CUSTOMER' &&
       !client &&
       b.fulfillmentMethod !== 'STORE_PICKUP' &&
       b.province &&
@@ -470,7 +470,7 @@ export class OrderWorkflowService {
         const audit =
           'api:' +
           createHash('sha256')
-            .update(actor(r).service.id + '|' + actor(r).user.subject)
+            .update(actor(r).clientId + '|' + actor(r).actorId)
             .digest('hex')
             .slice(0, 46);
         const h: Record<string, string | number | null> = {
@@ -711,7 +711,7 @@ export class OrderWorkflowService {
     );
   }
   async cancellation(r: RequestWithId, key: string, restore: boolean) {
-    if (restore && actor(r).user.role !== 'ADMIN') throw new ForbiddenException();
+    if (restore && actor(r).role !== 'ADMIN') throw new ForbiddenException();
     return this.commands.execute(
       r,
       restore ? 'DDK-132' : 'DDK-047',

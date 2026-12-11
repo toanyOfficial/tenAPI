@@ -62,7 +62,7 @@ export class CatalogService {
   ) {}
   resolvePhone(r: RequestWithId, value?: string) {
     const a = actor(r);
-    const phone = value ?? a.user.phone;
+    const phone = value ?? a.phone;
     if (!phone) throw new UnprocessableEntityException();
     owner(r, phone);
     return phone;

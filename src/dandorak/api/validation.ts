@@ -1,8 +1,8 @@
+import { requestCaller } from '../../internal/request-context';
 import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
-  UnauthorizedException,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { z } from 'zod';
@@ -52,22 +52,17 @@ export function parse<T>(schema: z.ZodType<T>, input: unknown): T {
   if (!result.success) throw new BadRequestException();
   return result.data;
 }
-export function actor(request: RequestWithId) {
-  const principal = request.principal;
-  if (!principal?.user.role || !principal.service.allowedDomains.includes('dandorak'))
-    throw new UnauthorizedException();
-  return principal;
-}
+export function actor(request: RequestWithId) { return requestCaller(request); }
 export function admin(request: RequestWithId): void {
-  if (actor(request).user.role !== 'ADMIN') throw new ForbiddenException();
+  if (actor(request).role !== 'ADMIN') throw new ForbiddenException();
 }
 export function owner(request: RequestWithId, phone: unknown): void {
-  const principal = actor(request);
+  const caller = actor(request);
   if (
-    (principal.user.role !== 'ADMIN' &&
-      String(principal.user.phone ?? '').replace(/\D/g, '') !==
+    (caller.role !== 'ADMIN' &&
+      String(caller.phone ?? '').replace(/\D/g, '') !==
         String(phone ?? '').replace(/\D/g, '')) ||
-    (principal.user.role !== 'ADMIN' && !String(principal.user.phone ?? '').replace(/\D/g, ''))
+    (caller.role !== 'ADMIN' && !String(caller.phone ?? '').replace(/\D/g, ''))
   )
     throw new ForbiddenException();
 }
@@ -100,8 +95,4 @@ export function intRange(value: string, minimum: bigint, maximum: bigint): strin
   const number = BigInt(value);
   if (number < minimum || number > maximum) throw new UnprocessableEntityException();
   return value;
-}
-
-export function businessAccess(request: RequestWithId, businessId: string): void {
-  if (!actor(request).service.businessIds?.includes(businessId)) throw new ForbiddenException();
 }

@@ -1,4 +1,3 @@
-import { businessAccess } from './validation';
 import {
   Body,
   ConflictException,
@@ -196,7 +195,6 @@ export class MarketingService {
   }
   async dataset(r: RequestWithId, b: z.infer<typeof dataset>) {
     admin(r);
-    businessAccess(r, b.businessId);
     return this.commands.execute(
       r,
       'DDK-035',
@@ -208,7 +206,6 @@ export class MarketingService {
   }
   async capture(r: RequestWithId, b: z.infer<typeof capture>) {
     admin(r);
-    businessAccess(r, b.dataset.businessId);
     nonIdentifying(JSON.parse(b.responseBodyJson));
     return this.commands.execute(
       r,
@@ -265,7 +262,6 @@ export class MarketingService {
     );
   }
   async monthly(r: RequestWithId, q: z.infer<typeof monthly>) {
-    businessAccess(r, q.businessId);
     admin(r);
     const from =
       ' FROM sp_metric_value v JOIN sp_metric m ON m.id=v.metric_id JOIN sp_period p ON p.id=v.period_id WHERE p.business_id=? AND p.start_date<DATE_ADD(?,INTERVAL 1 MONTH) AND p.end_date>=?';

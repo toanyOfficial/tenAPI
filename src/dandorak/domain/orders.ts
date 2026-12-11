@@ -31,18 +31,3 @@ export interface PublicMenuCandidate {
 export function isPublicMenuCandidate(item: PublicMenuCandidate): boolean {
   return Number.isInteger(item.categoryId) && item.categoryId >= 1 && item.categoryId <= 9;
 }
-/** Access decisions must be produced by auth + DB ownership checks, never DTO flags. */
-export function assertReadAccess(decision: {
-  serviceScopeAllowed: boolean;
-  roleAllowed: boolean;
-  ownsObject: boolean;
-  canReadOthers: boolean;
-}): void {
-  if (
-    !decision.serviceScopeAllowed ||
-    !decision.roleAllowed ||
-    !(decision.ownsObject || decision.canReadOthers)
-  ) {
-    throw new DomainError('FORBIDDEN', 403);
-  }
-}

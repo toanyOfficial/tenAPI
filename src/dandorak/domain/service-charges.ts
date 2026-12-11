@@ -54,7 +54,7 @@ export type ChargeSelection =
   | { mode: 'MANUAL'; plan: ChargePlan };
 /** feeBasis must be derived by a trusted repository from all fee-affecting persisted inputs.
  * Contract pricing and STORE_PICKUP must supply their approved calculator; no fallback tariff.
- * isAdministrator is a verified authorization decision, never a request body flag.
+ * isAdministrator comes from trusted local caller context, never a request body flag.
  */
 export function selectServiceCharges(options: {
   selection: ChargeSelection; feeBasis: string; previous?: SavedCharges;

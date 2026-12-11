@@ -11,6 +11,7 @@ import {
   validationPipe,
 } from './common/http';
 export function configureApp(app: INestApplication): void {
+  app.getHttpAdapter().getInstance().set('trust proxy', false);
   app.use(requestId);
   app.use(json({ limit: '3mb', strict: true }));
   app.setGlobalPrefix('api/v1', {
@@ -32,9 +33,8 @@ export function openApi(app: INestApplication): OpenAPIObject {
     new DocumentBuilder()
       .setTitle('tenAPI — Dandorak')
       .setVersion('2.0')
-      .addBearerAuth({ type: 'http', scheme: 'bearer', bearerFormat: 'JWT' }, 'service')
       .setDescription(
-        'Dandorak v2 data API. Configured server authentication and object authorization are required. Only implemented routes are published; see docs/dandorak-coverage.md for verified coverage.'
+        'Dandorak v2 data API. Loopback-only trusted internal API. Caller metadata is asserted by local applications; no server keys or per-API access list. Only implemented routes are published; see docs/dandorak-coverage.md for verified coverage.'
       )
       .build()
   );

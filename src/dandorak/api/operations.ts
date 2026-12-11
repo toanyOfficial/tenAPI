@@ -1,3 +1,4 @@
+import { writeCaller } from '../../internal/request-context';
 import {
   BadRequestException,
   Body,
@@ -45,14 +46,13 @@ export class OperationService {
       contract = implementedContracts.get(action);
     if (
       !contract?.mutation ||
-      !a.service.scopes?.includes(action) ||
-      (contract.admin && a.user.role !== 'ADMIN')
+      (contract.admin && a.role !== 'ADMIN')
     )
       throw new ForbiddenException();
   }
   async read(r: RequestWithId, id: string, resolve = false) {
-    const a = actor(r);
-    const record = await this.store.lookup(id, operationOwner(a.service.id, a.user.subject));
+    const a = writeCaller(r);
+    const record = await this.store.lookup(id, operationOwner(a.clientId, a.actorId));
     if (!record) {
       if (!resolve) throw new NotFoundException();
       return {
@@ -74,10 +74,10 @@ export class OperationService {
   }
   async abort(r: RequestWithId, id: string, b: z.infer<typeof abort>) {
     this.access(r, b.action);
-    const a = actor(r),
+    const a = writeCaller(r),
       key = r.headers['idempotency-key'];
     if (typeof key !== 'string' || !key) throw new BadRequestException();
-    const scope = canonicalJson([a.service.id, a.user.subject, b.action, b.resource]);
+    const scope = canonicalJson([a.clientId, a.actorId, b.action, b.resource]);
     if (operationStorageKey(scope, key) !== id) throw new ForbiddenException();
     const orderId = /^orders\/(\d+)$/.exec(b.resource)?.[1];
     if (orderId) owner(r, (await this.repo.header(orderId)).phone);
@@ -95,12 +95,12 @@ export class OperationService {
 export class OperationController {
   constructor(private readonly service: OperationService) {}
   @Get(':requestId')
-  @Contract('DDK-128', { response: state })
+  @Contract('DDK-128', { clientRequired:true,response: state })
   read(@Req() r: RequestWithId, @Param('requestId') key: unknown) {
     return this.service.read(r, parse(operationId, key));
   }
   @Post(':requestId/resolve')
-  @Contract('DDK-129', { body: z.object({}).strict(), response: state })
+  @Contract('DDK-129', { clientRequired:true,body: z.object({}).strict(), response: state })
   resolve(@Req() r: RequestWithId, @Param('requestId') key: unknown, @Body() body: unknown) {
     parse(z.object({}).strict(), body ?? {});
     return this.service.read(r, parse(operationId, key), true);

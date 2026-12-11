@@ -1,7 +1,6 @@
 import { Controller, Get, Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { ApiOkResponse, ApiServiceUnavailableResponse, ApiTags } from '@nestjs/swagger';
 import { DatabaseReadiness, databaseBudgets } from '../database/database';
-import { Public } from '../auth/auth';
 import { HealthResponseDto, ErrorResponseDto } from '../common/dto';
 @Injectable()
 export class ReadinessService {
@@ -23,15 +22,15 @@ export class ReadinessService {
 @Controller()
 export class HealthController {
   constructor(private readonly readiness: ReadinessService) {}
-  @Public() @Get('health/live') @ApiOkResponse({ type: HealthResponseDto })
+  @Get('health/live') @ApiOkResponse({ type: HealthResponseDto })
   live(): HealthResponseDto { return { status: 'ok' }; }
-  @Public() @Get('health/ready') @ApiOkResponse({ type: HealthResponseDto })
+  @Get('health/ready') @ApiOkResponse({ type: HealthResponseDto })
   @ApiServiceUnavailableResponse({ type: ErrorResponseDto })
   async ready(): Promise<HealthResponseDto> {
     if (!await this.readiness.check()) throw new ServiceUnavailableException();
     return { status: 'ok' };
   }
-  @Public() @Get() @ApiOkResponse({ type: HealthResponseDto })
+  @Get() @ApiOkResponse({ type: HealthResponseDto })
   @ApiServiceUnavailableResponse({ type: ErrorResponseDto })
   root(): Promise<HealthResponseDto> { return this.ready(); }
 }

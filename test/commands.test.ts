@@ -48,8 +48,8 @@ class TransactionFixture implements CommandStore<FixtureTransaction> {
   }
 }
 const identity = {
-  serviceId: 'ops',
-  subject: 'verified-user',
+  clientId: 'ops',
+  actorId: 'verified-user',
   action: 'DDK-064',
   resourceKey: 'new-order',
 };
@@ -121,7 +121,7 @@ test('a failed transaction retains neither mutations nor notification nor replay
   assert.equal(retried.replayed, false);
   assert.deepEqual(store.changes, ['complete']);
 });
-test('same external key is isolated by verified service, user, action and object', async () => {
+test('same external key is isolated by local caller, actor, action and object', async () => {
   const store = new TransactionFixture();
   const commands = new IdempotentCommands(store);
   const base = {
@@ -133,8 +133,8 @@ test('same external key is isolated by verified service, user, action and object
   };
   for (const actor of [
     identity,
-    { ...identity, serviceId: 'landing' },
-    { ...identity, subject: 'other-user' },
+    { ...identity, clientId: 'landing' },
+    { ...identity, actorId: 'other-user' },
     { ...identity, action: 'DDK-065' },
     { ...identity, resourceKey: 'existing-order' },
   ]) {

@@ -1,14 +1,11 @@
-import { ForbiddenException, Injectable, NotFoundException, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
-import { VerifiedPrincipal } from '../../auth/auth';
+import { Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { DandorakReadRepository } from './read.repository';
 import { DistrictPolicyQueryDto, DistrictPolicyResponseDto } from './read.dto';
 @Injectable()
 export class DandorakReadService {
   constructor(private readonly repository: DandorakReadRepository) {}
-  async districtPolicy(principal: VerifiedPrincipal | undefined, query: DistrictPolicyQueryDto): Promise<DistrictPolicyResponseDto> {
-    if (!principal?.service.id || !principal.user.subject || !principal.user.issuer) throw new UnauthorizedException();
-    if (!principal.service.allowedDomains.includes('dandorak')) throw new ForbiddenException();
-    // Shared district policy has no customer ownership. Object data endpoints require their own ownership rules.
+  async districtPolicy(query: DistrictPolicyQueryDto): Promise<DistrictPolicyResponseDto> {
+    // Shared district policy has no customer ownership. Customer object endpoints compare metadata asserted by trusted local callers.
     let row: Awaited<ReturnType<DandorakReadRepository['districtPolicy']>>;
     try { row = await this.repository.districtPolicy(query.province, query.district); }
     catch { throw new ServiceUnavailableException(); }

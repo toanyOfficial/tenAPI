@@ -1,6 +1,5 @@
 import { applyDecorators, HttpCode } from '@nestjs/common';
 import {
-  ApiBearerAuth,
   ApiBody,
   ApiHeader,
   ApiOperation,
@@ -9,7 +8,7 @@ import {
 } from '@nestjs/swagger';
 import { SchemaObject } from '@nestjs/swagger/dist/interfaces/open-api-spec.interface';
 import { z } from 'zod';
-import { ApiAccess } from '../../auth/auth';
+import { RequiresAdministrator } from '../../internal/request-context';
 import { specification } from '../spec/catalog';
 export const implementedContracts = new Map<
   string,
@@ -31,6 +30,7 @@ export const objectResponse = z.record(z.string(), z.json());
 export function Contract(
   apiId: string,
   options: {
+    clientRequired?: boolean;
     operationSuffix?: string;
     admin?: boolean;
     query?: z.ZodType;
@@ -54,13 +54,16 @@ export function Contract(
   });
   const decorators: MethodDecorator[] = [
     HttpCode(200),
-    ApiAccess(apiId, options.admin ?? false),
-    ApiBearerAuth('service'),
     ApiOperation({
       operationId: apiId + (options.operationSuffix ? '-' + options.operationSuffix : ''),
       summary: entry.name,
     }),
   ];
+  if (options.admin) decorators.push(RequiresAdministrator());
+  decorators.push(ApiHeader({name:'X-Internal-Client',required:options.mutation||options.clientRequired||false,description:'Local caller label for operation namespacing. Not a credential.',schema:{type:'string',maxLength:64}}));
+  decorators.push(ApiHeader({name:'X-Actor-Id',required:false,description:'Stable actor ID asserted by the internal caller. Omit all actor headers for system operations.',schema:{type:'string',maxLength:128}}));
+  decorators.push(ApiHeader({name:'X-Actor-Role',required:false,description:'ADMIN or CUSTOMER, with X-Actor-Id. Omitted actor context means a trusted internal system operation.',schema:{type:'string',enum:['ADMIN','CUSTOMER']}}));
+  decorators.push(ApiHeader({name:'X-Actor-Phone',required:false,description:'Phone asserted by the trusted internal caller; required for CUSTOMER context.',schema:{type:'string',maxLength:32}}));
   if (options.body)
     decorators.push(
       ApiBody({
@@ -117,7 +120,7 @@ export function Contract(
           },
     })
   );
-  for (const status of [400, 401, 403, 404, 409, 422, 503])
+  for (const status of [400, 403, 404, 409, 422, 503])
     decorators.push(ApiResponse({ status, schema: error as unknown as SchemaObject }));
   return applyDecorators(...decorators);
 }

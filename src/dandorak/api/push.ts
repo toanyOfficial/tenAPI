@@ -42,7 +42,7 @@ export class PushService {
       )
     )[0];
     if (!row) return { registered: false, enabled: false, id: null, version: null };
-    if (row.user_key !== a.user.phone)
+    if (row.user_key !== a.phone)
       throw new (await import('@nestjs/common')).ForbiddenException();
     return {
       registered: true,
@@ -53,7 +53,7 @@ export class PushService {
   }
   async save(r: RequestWithId, b: z.infer<typeof subscription>) {
     const a = actor(r);
-    if (!a.user.phone) throw new (await import('@nestjs/common')).BadRequestException();
+    if (!a.phone) throw new (await import('@nestjs/common')).BadRequestException();
     return this.commands.execute(
       r,
       'DDK-094',
@@ -77,9 +77,9 @@ export class PushService {
         const previous = rows[0];
         let key: string;
         const fields = {
-          user_key: a.user.phone!,
-          last_user_type: a.user.role === 'ADMIN' ? 'ADMIN' : 'CUSTOMER',
-          admin_device_yn: a.user.role === 'ADMIN' ? 1 : 0,
+          user_key: a.phone!,
+          last_user_type: a.role === 'ADMIN' ? 'ADMIN' : 'CUSTOMER',
+          admin_device_yn: a.role === 'ADMIN' ? 1 : 0,
           fcm_token: b.fcmToken,
           browser: b.browser ?? null,
           platform: b.platform ?? null,
@@ -87,7 +87,7 @@ export class PushService {
           enabled_yn: 1,
         };
         if (previous) {
-          if (previous.user_key !== a.user.phone)
+          if (previous.user_key !== a.phone)
             throw new (await import('@nestjs/common')).ForbiddenException();
           match(r, previous);
           key = String(previous.id);

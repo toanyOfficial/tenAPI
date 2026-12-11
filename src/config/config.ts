@@ -10,8 +10,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): RuntimeConfig 
   if (!/^\d+$/.test(portText) || Number(portText) < 1 || Number(portText) > 65535) {
     throw new Error('PORT must be an integer from 1 to 65535');
   }
-  const host = env.HOST ?? env.HOSTNAME ?? '0.0.0.0';
-  if (!host || /[\s/]/.test(host)) throw new Error('HOST must be a hostname or IP address');
+  const host = '127.0.0.1';
   const nodeEnv = env.NODE_ENV ?? 'development';
   if (!['development', 'test', 'production'].includes(nodeEnv)) throw new Error('Invalid NODE_ENV');
   if (env.CARD_ENCRYPTION_KEY_BASE64) {
@@ -22,6 +21,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): RuntimeConfig 
   return { port: Number(portText), host, nodeEnv };
 }
 export function loadEnvironment(): RuntimeConfig {
-  dotenv({ override: false, quiet: true });
+  const defaults: NodeJS.ProcessEnv = {};
+  dotenv({ processEnv: defaults, quiet: true });
+  for (const key of ['DB_ENABLED','DB_HOST','DB_PORT','DB_USER','DB_PASSWORD','DB_NAME','CARD_ENCRYPTION_KEY_BASE64']) {
+    if (process.env[key] === undefined && defaults[key] !== undefined) process.env[key] = defaults[key];
+  }
   return loadConfig();
 }

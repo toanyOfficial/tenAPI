@@ -10,12 +10,12 @@ import {
   ValidationPipe,
 } from '@nestjs/common';
 import { map, Observable } from 'rxjs';
-import { VerifiedPrincipal } from '../auth/auth';
+import { InternalRequest } from '../internal/request-context';
 import { DomainError } from '../dandorak/domain/errors';
 import { randomUUID } from 'node:crypto';
 import { Request, Response, NextFunction } from 'express';
 
-export type RequestWithId = Request & { requestId?: string; principal?: VerifiedPrincipal };
+export type RequestWithId = InternalRequest & { requestId?: string };
 export function requestId(req: RequestWithId, res: Response, next: NextFunction): void {
   // Server-generated ID: never trust an external identity/correlation header.
   req.requestId = randomUUID();
@@ -28,7 +28,7 @@ export function requestId(req: RequestWithId, res: Response, next: NextFunction)
           event: 'request',
           requestId: req.requestId,
           status: res.statusCode,
-          serviceId: req.principal?.service.id,
+          clientId: req.internalCaller?.clientId,
           durationMs: Math.round(performance.now() - started),
         })
       );
@@ -58,7 +58,6 @@ export class ApiExceptionFilter implements ExceptionFilter {
           : 500;
     const codes: Record<number, string> = {
       400: 'INVALID_REQUEST',
-      401: 'UNAUTHENTICATED',
       403: 'FORBIDDEN',
       413: 'PAYLOAD_TOO_LARGE',
       404: 'NOT_FOUND',

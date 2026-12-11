@@ -9,7 +9,6 @@ import { reviewMappingGroup, assertGroupCompletion } from '../src/dandorak/domai
 import {
   changeCancellation,
   assertAbortable,
-  assertReadAccess,
   isPublicMenuCandidate,
 } from '../src/dandorak/domain/orders';
 import {
@@ -190,7 +189,7 @@ test('cancelled, duplicate, nonpositive and overallocated payment sources are re
   assert.throws(() => reviewMappingGroup(q, p, [{ ...links[0]!, amount: '41' }]));
   assert.throws(() => reviewMappingGroup([...q, ...q], p, links));
 });
-test('cancel/restore are explicit, versioned and restoration requires verified admin', () => {
+test('cancel/restore are explicit, versioned and restoration requires administrator context', () => {
   const active = { version: '7', cancelled: false };
   assert.deepEqual(changeCancellation(active, 'CANCEL', '7', false), {
     cancelled: true,
@@ -216,22 +215,6 @@ test('cancel/restore are explicit, versioned and restoration requires verified a
 test('public menu v2 requires categories 1 through 9 without image dependencies', () => {
   for (const categoryId of [1, 9]) assert.equal(isPublicMenuCandidate({ categoryId }), true);
   for (const categoryId of [0, 10, 1.5]) assert.equal(isPublicMenuCandidate({ categoryId }), false);
-});
-test('service scope, role and object ownership decisions are all required', () => {
-  const own = {
-    serviceScopeAllowed: true,
-    roleAllowed: true,
-    ownsObject: true,
-    canReadOthers: false,
-  };
-  assertReadAccess(own);
-  for (const patch of [
-    { serviceScopeAllowed: false },
-    { roleAllowed: false },
-    { ownsObject: false },
-  ]) {
-    assert.throws(() => assertReadAccess({ ...own, ...patch }), { code: 'FORBIDDEN' });
-  }
 });
 test('job time predicates respect Asia/Seoul and do not execute jobs', () => {
   assert.equal(dailyPaymentReminderDue(new Date('2026-12-10T02:29:59Z')), false);

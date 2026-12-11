@@ -28,7 +28,7 @@ for (const entry of [...catalog.apis, ...catalog.jobs])
 const seen = new Set(report.completedIds),
   apis = catalog.apis.filter((a) => seen.has(a.id)).length,
   jobs = catalog.jobs.filter((a) => seen.has(a.id)).length;
-let text = `# v2 구현·검증 추적표\n\n기준: DANDORAK_API_DEVELOPMENT_SPEC_v2.xlsx (SHA-256 ${catalog.sha256}).\n\nHTTP 대상 ${catalog.apis.length}개 / 실제 DB HTTP 검증 ${apis}개 / 미구현 ${catalog.apis.length - apis}개. 내부 작업 ${catalog.jobs.length}개 중 ${jobs}개 검증. JOB-007은 claim/ack 두 전송 경로를 사용합니다. 식재료·레시피 17개는 대상에서 제외했습니다.\n\n기록 시각(UTC): ${report.testedAt}. 소스 해시: ${report.sourceDigest}. 운영 출시/실제 로그인 연계 완료를 의미하지 않습니다. 정상 응답의 이름만 등록한 항목을 집계하지 않고, 격리 MySQL·합성 데이터·실제 서명 JWT를 사용하는 test/mysql/v2.test.ts의 성공 호출과 응답 검증을 기준으로 작성했습니다. 전체 시나리오가 실패하면 이 보고서의 근거 파일을 생성하지 않습니다.\n\n| ID | 경로 | 업무 | 상태 | 명세 DB 의존성 |\n|---|---|---|---|---|\n`;
+let text = `# v2 구현·검증 추적표\n\n기준: localhost 전용 사용자 정책 + DANDORAK_API_DEVELOPMENT_SPEC_v2.xlsx (SHA-256 ${catalog.sha256}).\n\nHTTP 대상 ${catalog.apis.length}개 / 실제 DB HTTP 검증 ${apis}개 / 미구현 ${catalog.apis.length - apis}개. 내부 작업 ${catalog.jobs.length}개 중 ${jobs}개 검증. JOB-007은 claim/ack 두 전송 경로를 사용합니다. 식재료·레시피 17개는 대상에서 제외했습니다.\n\n기록 시각(UTC): ${report.testedAt}. 소스 해시: ${report.sourceDigest}. 운영 출시/실제 로그인 연계 완료를 의미하지 않습니다. 정상 응답의 이름만 등록한 항목을 집계하지 않고, 격리 MySQL·합성 데이터·localhost 내부 호출 메타데이터를 사용하는 test/mysql/v2.test.ts의 성공 호출과 응답 검증을 기준으로 작성했습니다. 전체 시나리오가 실패하면 이 보고서의 근거 파일을 생성하지 않습니다.\n\n| ID | 경로 | 업무 | 상태 | 명세 DB 의존성 |\n|---|---|---|---|---|\n`;
 for (const a of catalog.apis)
   text += `| ${a.id} | \`${a.method} ${a.path}\` | ${a.name.replaceAll('|', '/')} | ${seen.has(a.id) ? '구현·실제 DB HTTP 검증' : '미구현: 검증 근거 없음'} | ${a.tableDependencies.replaceAll('\n', '; ').replaceAll('|', '/')} |\n`;
 text +=

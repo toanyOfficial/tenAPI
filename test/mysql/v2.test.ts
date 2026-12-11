@@ -10,7 +10,7 @@ import { IdempotentCommands, canonicalJson } from '../../src/dandorak/domain/ide
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, mkdir, writeFile, rm, readdir } from 'node:fs/promises';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { createConnection } from 'mysql2/promise';
 import { Test } from '@nestjs/testing';
 import supertest, { Test as HttpTest } from 'supertest';
@@ -96,6 +96,10 @@ test(
       .overrideProvider(MysqlDatabase)
       .useValue(db)
       .compile();
+    const consolePassword = randomUUID(), consoleSecret = randomUUID();
+    process.env.ADMIN_ID = 'mysql-console-test';
+    process.env.SESSION_SECRET = consoleSecret;
+    process.env.ADMIN_PASSWORD = 'hmac-sha256:' + createHmac('sha256', consoleSecret).update(consolePassword).digest('hex');
     const app = module.createNestApplication({ logger: false });
     configureApp(app);
     await app.init();
@@ -1362,6 +1366,25 @@ test(
           assert.equal(Number((count[0] as Array<{ n: number }>)[0]!.n), 15);
         }
       );
+      await scenario('authenticated console executes a real MySQL read and a confirmed idempotent write', async () => {
+        const browser = supertest.agent(app.getHttpServer());
+        const form = await browser.get('/console/login').expect(200);
+        const csrf = /name="csrf" value="([a-f0-9]{64})"/.exec(form.text)![1]!;
+        await browser.post('/console/login').type('form').send({ csrf, admin_id: 'mysql-console-test', admin_password: consolePassword }).expect(303);
+        const page = await browser.get('/console').expect(200);
+        const loggedCsrf = /data-csrf="([a-f0-9]{64})"/.exec(page.text)![1]!;
+        const response = await browser.post('/console/api/execute').set('X-CSRF-Token', loggedCsrf).send({ operationId: 'DDK-004', query: { province: 'V2_REGION', district: 'V2_DISTRICT' } }).expect(200);
+        assert.equal(response.body.status, 200);
+        assert.equal(response.body.body.data.deliveryFee, 10000);
+        const input = { operationId: 'DDK-064', body: { ...base, title: '콘솔 합성 주문' }, confirmation: true, idempotencyKey: keys() };
+        const write = await browser.post('/console/api/execute').set('X-CSRF-Token', loggedCsrf).send(input).expect(200);
+        assert.equal(write.body.status, 200);
+        const replay = await browser.post('/console/api/execute').set('X-CSRF-Token', loggedCsrf).send(input).expect(200);
+        assert.equal(replay.body.body.data.replayed, true);
+        assert.equal(replay.body.body.data.result.id, write.body.body.data.result.id);
+        const actual = await bootstrap.query('SELECT title FROM dandorak_order_header WHERE id=?', [write.body.body.data.result.id]);
+        assert.equal((actual[0] as Array<{title:string}>)[0]!.title, '콘솔 합성 주문');
+      });
       await scenario(
         'every counted endpoint has a concrete v2 route and passed response validation',
         async () => {

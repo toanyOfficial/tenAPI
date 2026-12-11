@@ -23,7 +23,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): RuntimeConfig 
 export function loadEnvironment(): RuntimeConfig {
   const defaults: NodeJS.ProcessEnv = {};
   dotenv({ processEnv: defaults, quiet: true });
-  for (const key of ['DB_ENABLED','DB_HOST','DB_PORT','DB_USER','DB_PASSWORD','DB_NAME','CARD_ENCRYPTION_KEY_BASE64']) {
+  for (const key of ['DB_ENABLED','DB_HOST','DB_PORT','DB_USER','DB_PASSWORD','DB_NAME','CARD_ENCRYPTION_KEY_BASE64','ADMIN_ID','ADMIN_PASSWORD','SESSION_SECRET']) {
     if (process.env[key] === undefined && defaults[key] !== undefined) process.env[key] = defaults[key];
   }
   return loadConfig();

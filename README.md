@@ -20,7 +20,11 @@ PORT=3900 npm start
 
 `test:mysql`만 로컬 Docker의 격리 MySQL **9.4.0**을 생성·삭제합니다. 제공 DDL과 합성 데이터로 검증하며 운영 접속 정보를 받지 않습니다. Docker는 개발 검증 도구이며 운영 실행 계층의 필수 구성은 아닙니다.
 
-`npm run build`는 DB·비밀 없이 `dist/main.js` 및 문서 양식 자산을 생성합니다. `npm start`는 `node dist/main.js`를 실행합니다. 운영 환경에서 빌드하려면 devDependencies를 포함해 설치합니다. PORT와 NODE_ENV는 실행 명령/systemd에서 지정합니다. listen은 `127.0.0.1` 고정이며 HOST/HOSTNAME은 무시합니다. `.env`는 DB 접속과 카드 암호화 키만 읽습니다.
+`npm run build`는 DB·비밀 없이 `dist/main.js` 및 문서 양식 자산을 생성합니다. `npm start`는 `node dist/main.js`를 실행합니다. 운영 환경에서 빌드하려면 devDependencies를 포함해 설치합니다. PORT와 NODE_ENV는 실행 명령/systemd에서 지정합니다. listen은 `127.0.0.1` 고정이며 HOST/HOSTNAME은 무시합니다. `.env`는 DB·카드 설정과 테스트 화면 관리자 설정을 읽습니다.
+
+## 브라우저 테스트 화면
+
+`/console`에 접속하면 단일 관리자 로그인 후 API 선택·입력·실행·응답 확인을 할 수 있습니다. ADMIN_ID/ADMIN_PASSWORD/SESSION_SECRET 설정과 HTTPS 연결 방법은 [테스트 화면 안내](docs/console.md)를 참고하세요. 기존 내부 API는 localhost 전용이며, 외부 브라우저에는 화면 경로만 연결합니다.
 
 ## API와 검증
 
@@ -31,4 +35,4 @@ PORT=3900 npm start
 
 DB 연결/필요 스키마가 준비되면 `/`와 `/health/ready`는 200, 준비되지 않으면 503입니다. `/health/live`는 DB 장애와 독립적으로 200을 반환합니다. 기본 `.env.example`은 DB 비활성이라 ready/root가 503입니다. 서버 간 비밀키나 프로젝트별 API 접근 목록은 필요하지 않습니다.
 
-같은 호스트의 호출 프로젝트를 신뢰하는 내부 API입니다. 사용자 로그인·역할 확인은 호출 웹 서버가 담당하며 사용자 메타데이터는 서명되지 않은 주장입니다. 외부/Codex 접근은 후속 개발입니다. 운영 웹 변경·운영 DB 접속·배포·PR 병합은 수행하지 않습니다.
+같은 호스트의 호출 프로젝트를 신뢰하는 내부 API입니다. 사용자 로그인·역할 확인은 호출 웹 서버가 담당하며 사용자 메타데이터는 서명되지 않은 주장입니다. 업무 API의 외부/Codex 직접 접근은 후속 개발입니다. 운영 웹 변경·운영 DB 접속·배포·PR 병합은 수행하지 않습니다.

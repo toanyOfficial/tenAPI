@@ -4,6 +4,7 @@ import { INestApplication, RequestMethod } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, OpenAPIObject, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
+import { installConsole } from './console/console';
 import {
   ApiEnvelopeInterceptor,
   ApiExceptionFilter,
@@ -14,6 +15,7 @@ export function configureApp(app: INestApplication): void {
   app.getHttpAdapter().getInstance().set('trust proxy', false);
   app.use(requestId);
   app.use(json({ limit: '3mb', strict: true }));
+  installConsole(app, () => openApi(app));
   app.setGlobalPrefix('api/v1', {
     exclude: [
       { path: 'api/v1/health/ready', method: RequestMethod.GET },

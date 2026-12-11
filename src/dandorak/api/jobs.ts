@@ -403,7 +403,7 @@ export class DataJobsService {
         if (subscriptions.length > 500) throw new UnprocessableEntityException();
         const ids = subscriptions.map((s) => String(s.id)).sort(),
           token = randomBytes(16).toString('hex') + '.' + digest(ids),
-          owner = digest([a.service.id, a.user.subject, token]);
+          owner = digest([a.clientId, a.actorId, token]);
         await this.repo.update(
           'push_jobs',
           'id',
@@ -453,7 +453,7 @@ export class DataJobsService {
           new Set(ids).size !== ids.length ||
           row.status !== 'LOCKED' ||
           !row.valid ||
-          row.worker_id !== digest([a.service.id, a.user.subject, b.leaseToken]) ||
+          row.worker_id !== digest([a.clientId, a.actorId, b.leaseToken]) ||
           b.leaseToken.split('.')[1] !== digest(ids)
         )
           throw new ConflictException();

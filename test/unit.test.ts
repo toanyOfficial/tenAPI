@@ -6,11 +6,11 @@ import { ReadinessService } from '../src/health/health';
 import { DatabaseReadiness, schemaSafety } from '../src/database/database';
 import { PaginationQueryDto } from '../src/common/dto';
 import { validationPipe } from '../src/common/http';
-test('configuration validates ports and gives process HOST priority over HOSTNAME', () => {
+test('configuration validates ports and ignores host overrides to enforce loopback', () => {
   assert.deepEqual(loadConfig({ PORT: '3999', HOST: '127.0.0.1', HOSTNAME: 'other' }),
     { port: 3999, host: '127.0.0.1', nodeEnv: 'development' });
   for (const PORT of ['0', '65536', '1.2', 'abc', '']) assert.throws(() => loadConfig({ PORT }));
-  assert.equal(loadConfig({ HOSTNAME: '127.0.0.2' }).host, '127.0.0.2');
+  for(const env of [{HOSTNAME:'127.0.0.2'},{HOST:'0.0.0.0'},{HOST:'invalid.invalid',HOSTNAME:'0.0.0.0'}])assert.equal(loadConfig(env).host,'127.0.0.1');
   assert.throws(() => loadConfig({ NODE_ENV: 'prod' }));
 });
 test('DTO enforces limit and rejects unknown fields', async () => {

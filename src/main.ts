@@ -32,7 +32,7 @@ async function main(): Promise<void> {
   process.once('SIGTERM', shutdown);
   process.once('SIGINT', shutdown);
   await app.listen(config.port, config.host);
-  console.info(JSON.stringify({ event: 'listening', port: config.port }));
+  console.info(JSON.stringify({ event: 'listening', host: config.host, port: config.port }));
 }
 void main().catch(() => {
   console.error(JSON.stringify({ event: 'startup_failed' }));

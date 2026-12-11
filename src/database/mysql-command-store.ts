@@ -15,12 +15,12 @@ const digest = (value: string) => createHash('sha256').update(value).digest('hex
 export function operationStorageKey(scope: string, key: string): string {
   return 'p2' + digest(canonicalJson([scope, key])).slice(0, 62);
 }
-export function operationOwner(service: string, subject: string): string {
-  return digest(canonicalJson([service, subject]));
+export function operationOwner(clientId: string, actorId: string): string {
+  return digest(canonicalJson([clientId, actorId]));
 }
 function context(scope: string) {
-  const [service, subject, action] = JSON.parse(scope) as [string, string, string, string];
-  return { owner: operationOwner(service, subject), action, scopeHash: digest(scope) };
+  const [clientId, actorId, action] = JSON.parse(scope) as [string, string, string, string];
+  return { owner: operationOwner(clientId, actorId), action, scopeHash: digest(scope) };
 }
 export interface MysqlCommandTransaction extends CommandTransaction {
   readonly sql: SqlSession;

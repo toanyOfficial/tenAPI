@@ -1,3 +1,4 @@
+import { writeCaller } from '../../internal/request-context';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { RequestWithId } from '../../common/http';
 import {
@@ -7,7 +8,6 @@ import {
 } from '../../database/mysql-command-store';
 import { canonicalJson, IdempotentCommands, JsonValue } from '../domain/idempotency';
 import { BusinessRepository } from './repository';
-import { actor } from './validation';
 @Injectable()
 export class BusinessCommands {
   private readonly commands: IdempotentCommands<MysqlCommandTransaction>;
@@ -22,13 +22,13 @@ export class BusinessCommands {
     authorize: () => Promise<void>,
     work: (tx: MysqlCommandTransaction) => Promise<JsonValue>
   ): Promise<JsonValue> {
-    const principal = actor(request);
+    const caller = writeCaller(request);
     const key = request.headers['idempotency-key'];
     if (typeof key !== 'string' || !key.length) throw new BadRequestException();
     const result = await this.commands.execute({
       identity: {
-        serviceId: principal.service.id,
-        subject: principal.user.subject,
+        clientId: caller.clientId,
+        actorId: caller.actorId,
         action,
         resourceKey: resource,
       },
@@ -41,7 +41,7 @@ export class BusinessCommands {
       result: result.result,
       replayed: result.replayed,
       operationId: operationStorageKey(
-        canonicalJson([principal.service.id, principal.user.subject, action, resource]),
+        canonicalJson([caller.clientId, caller.actorId, action, resource]),
         key
       ),
     };

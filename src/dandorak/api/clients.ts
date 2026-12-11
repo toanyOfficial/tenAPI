@@ -59,8 +59,8 @@ export class ClientService {
   }
   async bootstrap(r: RequestWithId, q: { page: number; pageSize: number }) {
     const a = actor(r);
-    const where = a.user.role === 'CUSTOMER' ? ' WHERE phone=?' : '';
-    const args = a.user.role === 'CUSTOMER' ? [a.user.phone!] : [];
+    const where = a.role === 'CUSTOMER' ? ' WHERE phone=?' : '';
+    const args = a.role === 'CUSTOMER' ? [a.phone!] : [];
     const clients = await this.repo.paged(
       'SELECT * FROM dandorak_client' + where + ' ORDER BY id',
       'SELECT COUNT(*) AS total FROM dandorak_client' + where,
@@ -71,7 +71,7 @@ export class ClientService {
     return {
       clients: { ...clients, rows: clients.rows.map((row) => project(row, clientFields)) },
       servicePrices: await this.reference.prices(),
-      menus: await this.catalog.products(r, a.user.phone, a.user.role === 'ADMIN'),
+      menus: await this.catalog.products(r, a.phone, a.role === 'ADMIN'),
     };
   }
   async history(r: RequestWithId, q: z.infer<typeof historyQuery>) {

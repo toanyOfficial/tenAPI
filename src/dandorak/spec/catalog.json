@@ -1329,7 +1329,7 @@
       "name": "공통 저장 요청 결과 조회",
       "method": "GET",
       "path": "/api/v1/dandorak/operations/{requestId}",
-      "requirements": "인증된 요청 주체의 저장 요청 상태·커밋 결과·연결 ID 반환.",
+      "requirements": "내부 호출 프로젝트·사용자 컨텍스트의 저장 요청 상태·커밋 결과·연결 ID 반환.",
       "requestCandidates": "requestId: string (경로)",
       "responseCandidates": "requestId, 작업 상태, 커밋 결과, 연결 ID(해당 시)",
       "tableDependencies": "조회: dandorak_kakao_order_mutations",
@@ -1413,7 +1413,7 @@
       "name": "고객·담당자 신원 및 주문이력 확인",
       "method": "POST",
       "path": "/api/v1/dandorak/identity/resolve",
-      "requirements": "인증된 전화번호 등으로 고객·담당자 식별 및 주문이력 확인. 인증코드 발송이나 상담 승인은 수행하지 않는다.",
+      "requirements": "호출 프로젝트에서 확인해 전달한 전화번호 등으로 고객·담당자 식별 및 주문이력 확인. 인증코드 발송이나 상담 승인은 수행하지 않는다.",
       "requestCandidates": "Body: value",
       "responseCandidates": "title: string\nmanagerPhone: string",
       "tableDependencies": "조회: dandorak_client",
@@ -1553,15 +1553,15 @@
   "common": [
     {
       "topic": "경로",
-      "requirement": "HTTPS JSON /api/v1/dandorak/...; 내부 readiness /api/v1/health/ready"
+      "requirement": "localhost HTTP JSON /api/v1/dandorak/...; 내부 readiness /api/v1/health/ready"
     },
     {
       "topic": "인증",
-      "requirement": "서비스 자격증명과 검증된 사용자 또는 승인 주체의 권한을 검사. 요청 본문의 관리자 플래그만 신뢰하지 않는다."
+      "requirement": "호스트 내부 직접 호출만 허용. 서비스 자격증명은 사용하지 않으며 실제 로그인 확인은 호출 프로젝트가 수행한다."
     },
     {
       "topic": "권한",
-      "requirement": "서비스별 scope, 역할 및 대상 소유권 검증. 인증된 호출 서버가 승인 주체를 전달하며 본문 권한 플래그만 신뢰하지 않는다. 구체적인 인증 계약은 개발자가 설계하고 기존 서비스 연동 시 검증."
+      "requirement": "프로젝트별 API 접근 목록 없음. 내부 호출자가 확인하여 전달한 역할·전화번호로 업무 역할 및 객체 소유권 비교. 메타데이터 생략 시 신뢰한 시스템 호출."
     },
     {
       "topic": "요청",
@@ -1573,7 +1573,7 @@
     },
     {
       "topic": "오류",
-      "requirement": "400 잘못된 요청 / 401 미인증 / 403 권한 부족 / 404 대상 없음 / 409 충돌 / 422 업무 유효성 / 429 제한 / 500 서버 오류 / 503 의존 장애."
+      "requirement": "400 잘못된 요청 / 403 권한 부족 / 404 대상 없음 / 409 충돌 / 422 업무 유효성 / 429 제한 / 500 서버 오류 / 503 의존 장애."
     },
     {
       "topic": "목록",
@@ -1659,7 +1659,7 @@
       "name": "outdoorOption / channelNickname",
       "inputCandidates": "string|null",
       "outputCandidates": "야외 옵션 / 상담 닉네임",
-      "conditions": "작성·수정 주체는 인증 정보로 확인"
+      "conditions": "작성·수정 주체는 내부 호출 메타데이터로 기록"
     },
     {
       "id": "DDK-001",
@@ -2497,7 +2497,7 @@
     {
       "id": "T-02",
       "area": "권한",
-      "criterion": "미인증 및 권한 없는 주문 조회·수정 거부; 관리자 승인 호출 검증"
+      "criterion": "외부 소켓·전달 헤더 거부; CUSTOMER 컨텍스트의 타 고객 주문 조회·수정 및 관리자 기능 거부"
     },
     {
       "id": "T-03",
@@ -2542,7 +2542,7 @@
     {
       "id": "T-11",
       "area": "보안",
-      "criterion": "민감정보 로그 및 응답 노출 없음; 서비스 간 권한 분리"
+      "criterion": "민감정보 로그 및 응답 노출 없음; localhost 전용 직접 호출"
     },
     {
       "id": "T-12",
@@ -2552,7 +2552,14 @@
     {
       "id": "T-13",
       "area": "서비스 확장",
-      "criterion": "다른 서비스 namespace 및 권한 추가 시 단도락 기능과 분리"
+      "criterion": "향후 다른 업무 도메인과 외부 접근은 별도 설계하고 단도락 기능과 분리"
     }
-  ]
+  ],
+  "policyOverride": {
+    "source": "사용자 후속 지시: localhost 전용 내부 API 정책",
+    "precedence": "v2 원문 중 서버 간 인증·서비스별 접근 목록 요구사항을 대체. 나머지 업무 요구사항은 유지.",
+    "listen": "127.0.0.1 고정",
+    "callerTrust": "같은 호스트의 호출 프로젝트를 신뢰하며 로그인·사용자 역할 확인은 호출 프로젝트 담당. API 사용자 메타데이터는 서명되지 않은 내부 주장.",
+    "environment": "DB 및 카드 암호화 설정만 .env에서 로드. 외부/Codex 접속은 후속 개발."
+  }
 }

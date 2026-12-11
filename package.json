@@ -9,17 +9,18 @@
   },
   "packageManager": "npm@11.19.1",
   "scripts": {
-    "build": "tsc -p tsconfig.json && node scripts/copy-assets.mjs",
+    "build": "node scripts/clean.mjs dist && tsc -p tsconfig.json && node scripts/copy-assets.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json --noEmit",
     "start": "node dist/main.js",
     "start:dev": "tsc-watch -p tsconfig.json --onSuccess 'node dist/main.js'",
-    "test": "npm run build && tsc -p tsconfig.test.json && node --test .test-dist/test/*.test.js",
+    "test": "npm run build && npm run build:test && node --test .test-dist/test/*.test.js",
     "openapi": "npm run build && node dist/openapi.js",
-    "test:unit": "npm run build && tsc -p tsconfig.test.json && node --test .test-dist/test/unit.test.js",
-    "test:integration": "npm run build && tsc -p tsconfig.test.json && node --test .test-dist/test/integration.test.js",
-    "test:e2e": "npm run build && tsc -p tsconfig.test.json && node --test .test-dist/test/e2e.test.js",
-    "test:mysql": "npm run build && tsc -p tsconfig.test.json && node scripts/test-mysql.mjs",
-    "report:coverage": "node scripts/report-coverage.mjs"
+    "test:unit": "npm run build && npm run build:test && node --test .test-dist/test/unit.test.js",
+    "test:integration": "npm run build && npm run build:test && node --test .test-dist/test/integration.test.js",
+    "test:e2e": "npm run build && npm run build:test && node --test .test-dist/test/e2e.test.js",
+    "test:mysql": "npm run build && npm run build:test && node scripts/test-mysql.mjs",
+    "report:coverage": "node scripts/report-coverage.mjs",
+    "build:test": "node scripts/clean.mjs .test-dist && tsc -p tsconfig.test.json"
   },
   "dependencies": {
     "@nestjs/common": "11.2.12",
@@ -30,7 +31,6 @@
     "class-validator": "0.15.1",
     "dotenv": "18.0.10",
     "exceljs": "4.4.0",
-    "jose": "6.3.1",
     "mysql2": "3.26.5",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2",

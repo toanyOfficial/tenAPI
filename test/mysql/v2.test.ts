@@ -13,57 +13,15 @@ import { readFile, mkdir, writeFile, rm, readdir } from 'node:fs/promises';
 import { createHash, randomUUID } from 'node:crypto';
 import { createConnection } from 'mysql2/promise';
 import { Test } from '@nestjs/testing';
-import { SignJWT } from 'jose';
 import supertest, { Test as HttpTest } from 'supertest';
 import { AppModule } from '../../src/app.module';
-import { ApiAuthentication } from '../../src/auth/auth';
 import { MysqlDatabase } from '../../src/database/mysql';
 import { databaseSettings } from '../../src/config/database-config';
 import { configureApp, openApi } from '../../src/application';
 import { implementedContracts } from '../../src/dandorak/api/contract';
 import { specification } from '../../src/dandorak/spec/catalog';
-const secret = 'synthetic-isolated-v2-server-secret-for-tests-only';
-const scopes = [...specification.apis, ...specification.jobs].map((x) => x.id);
-const config = {
-  API_CLIENTS_JSON: JSON.stringify([
-    {
-      id: 'test-ops',
-      businessIds: ['9001'],
-      secret,
-      domains: ['dandorak'],
-      roles: ['ADMIN', 'CUSTOMER'],
-      scopes,
-    },
-    {
-      id: 'test-landing',
-      secret: secret + 'landing',
-      domains: ['dandorak'],
-      roles: ['CUSTOMER'],
-      scopes: ['DDK-133'],
-    },
-    {
-      id: 'test-other-domain',
-      secret: secret + 'other',
-      domains: ['concierge'],
-      roles: ['ADMIN'],
-      scopes,
-    },
-  ]),
-};
-async function jwt(role = 'ADMIN', phone = '01011112222', client = 'test-ops') {
-  return new SignJWT({ role, phone })
-    .setProtectedHeader({ alg: 'HS256', typ: 'JWT', kid: client })
-    .setIssuer(client)
-    .setAudience('tenAPI')
-    .setSubject('test-user-' + phone)
-    .setJti(randomUUID())
-    .setIssuedAt()
-    .setExpirationTime('5m')
-    .sign(
-      new TextEncoder().encode(
-        client === 'test-ops' ? secret : secret + (client === 'test-landing' ? 'landing' : 'other')
-      )
-    );
+async function caller(role='ADMIN', phone='01011112222', client='test-ops'):Promise<Record<string,string>> {
+  return {'X-Internal-Client':client,'X-Actor-Id':'test-user-'+phone,'X-Actor-Role':role,'X-Actor-Phone':phone};
 }
 async function sourceDigest() {
   const files: string[] = [];
@@ -83,7 +41,7 @@ async function sourceDigest() {
   return h.digest('hex');
 }
 test(
-  'v2 real authenticated HTTP workflows on isolated supplied MySQL schema',
+  'v2 trusted loopback HTTP workflows on isolated supplied MySQL schema',
   { timeout: 120000 },
   async (t) => {
     assert.match(process.env.TEST_DATABASE_MANAGED_CONTAINER ?? '', /^platform-api-test-/);
@@ -137,8 +95,6 @@ test(
       .useValue({ now: () => new Date('2030-01-10T15:30:00+09:00') })
       .overrideProvider(MysqlDatabase)
       .useValue(db)
-      .overrideProvider(ApiAuthentication)
-      .useValue(new ApiAuthentication(config))
       .compile();
     const app = module.createNestApplication({ logger: false });
     configureApp(app);
@@ -146,8 +102,8 @@ test(
     const document = openApi(app);
     const seen = new Set<string>();
     const failures: string[] = [];
-    const adminToken = () => jwt();
-    const customerToken = () => jwt('CUSTOMER');
+    const adminCaller = () => caller();
+    const customerCaller = () => caller('CUSTOMER');
     async function call(
       apiId: string,
       method: string,
@@ -157,7 +113,7 @@ test(
         query?: Record<string, unknown>;
         version?: string;
         key?: string;
-        token?: string;
+        caller?: Record<string,string>;
         status?: number;
       } = {}
     ) {
@@ -165,10 +121,7 @@ test(
         string,
         (path: string) => HttpTest
       >;
-      let req = client[method.toLowerCase()]!(path).set(
-        'Authorization',
-        'Bearer ' + (options.token ?? (await adminToken()))
-      );
+      let req = client[method.toLowerCase()]!(path).set(options.caller ?? await adminCaller());
       if (options.query) req = req.query(options.query);
       if (options.body !== undefined)
         req = req.set('Content-Type', 'application/json').send(JSON.stringify(options.body));
@@ -243,32 +196,15 @@ test(
       return value;
     }
     try {
-      await scenario(
-        'configured readiness, service isolation, role cap and object ownership',
-        async () => {
-          await supertest(app.getHttpServer()).get('/health/ready').expect(200);
-          await supertest(app.getHttpServer()).get('/api/v1/dandorak/public/menu').expect(401);
-          await call('DDK-133', 'GET', '/api/v1/dandorak/public/menu', {
-            token: await jwt('CUSTOMER', '01011112222', 'test-landing'),
-          });
-          await call('DDK-058', 'GET', '/api/v1/dandorak/orders/checklist', {
-            token: await jwt('CUSTOMER', '01011112222', 'test-landing'),
-            status: 403,
-          });
-          await call('DDK-133', 'GET', '/api/v1/dandorak/public/menu', {
-            token: await jwt('ADMIN', '01011112222', 'test-other-domain'),
-            status: 403,
-          });
-          await call('DDK-011', 'GET', '/api/v1/dandorak/dandorak-items', {
-            token: await customerToken(),
-            status: 403,
-          });
-          await call('DDK-133', 'GET', '/api/v1/dandorak/public/menu', {
-            token: (await adminToken()).slice(0, -8) + 'tampered',
-            status: 401,
-          });
-        }
-      );
+      await scenario('DB readiness and new local projects work without registration or credentials',async()=>{
+        await supertest(app.getHttpServer()).get('/health/ready').expect(200);
+        await supertest(app.getHttpServer()).get('/').expect(200);
+        await supertest(app.getHttpServer()).get('/api/v1/dandorak/public/menu').expect(200);
+        await call('DDK-133','GET','/api/v1/dandorak/public/menu',{caller:await caller('CUSTOMER','01011112222','new-local-project')});
+        await call('DDK-058','GET','/api/v1/dandorak/orders/checklist',{caller:await customerCaller()});
+        await call('DDK-011','GET','/api/v1/dandorak/dandorak-items',{caller:await customerCaller(),status:403});
+        await supertest(app.getHttpServer()).get('/api/v1/dandorak/public/menu').set('X-Actor-Role','SUPER_ADMIN').expect(400);
+      });
       await scenario(
         'reference, JSON preservation, customer catalog and read-only policy',
         async () => {
@@ -297,23 +233,23 @@ test(
             query: { type: 1 },
           });
           await call('DDK-010', 'GET', '/api/v1/dandorak/customer/product-menus', {
-            token: await customerToken(),
+            caller: await customerCaller(),
           });
           await call('DDK-006', 'GET', '/api/v1/dandorak/customer/goods-menus');
           await call('DDK-057', 'GET', '/api/v1/dandorak/orders/categories', {
-            token: await customerToken(),
+            caller: await customerCaller(),
           });
           await call('DDK-059', 'GET', '/api/v1/dandorak/orders/keymap', {
             query: { categoryId: '1' },
-            token: await customerToken(),
+            caller: await customerCaller(),
           });
           await call('DDK-054', 'GET', '/api/v1/dandorak/order/menu-candidates', {
             query: { q: '시험' },
-            token: await customerToken(),
+            caller: await customerCaller(),
           });
           await call('DDK-055', 'POST', '/api/v1/dandorak/order/verified-items', {
             body: { ids: ['501'] },
-            token: await customerToken(),
+            caller: await customerCaller(),
           });
           const countsBefore = await bootstrap.query('SELECT COUNT(*) FROM order_availability');
           await call('DDK-008', 'GET', '/api/v1/dandorak/customer/order-availability', {
@@ -332,18 +268,20 @@ test(
           const before = await bootstrap.query('SELECT COUNT(*) AS n FROM dandorak_order_header');
           const preview = await call('DDK-127', 'POST', '/api/v1/dandorak/orders/preview', {
             body: base,
-            token: await customerToken(),
+            caller: await customerCaller(),
           });
           assert.equal(preview.totalAmount, '21000');
           assert.deepEqual(
             (await bootstrap.query('SELECT COUNT(*) AS n FROM dandorak_order_header'))[0],
             before[0]
           );
+          await supertest(app.getHttpServer()).post('/api/v1/dandorak/orders')
+            .set('Idempotency-Key', keys()).send(base).expect(400);
           const key = keys(),
-            token = await customerToken();
+            context = await customerCaller();
           const results = await Promise.all(
             Array.from({ length: 4 }, () =>
-              call('DDK-064', 'POST', '/api/v1/dandorak/orders', { body: base, key, token })
+              call('DDK-064', 'POST', '/api/v1/dandorak/orders', { body: base, key, caller: context })
             )
           );
           assert.equal(results.filter((x) => !x.replayed).length, 1);
@@ -354,17 +292,17 @@ test(
           await call('DDK-064', 'POST', '/api/v1/dandorak/orders', {
             body: { ...base, title: '다른 요청' },
             key,
-            token,
+            caller: context,
             status: 409,
           });
           await call('DDK-056', 'GET', '/api/v1/dandorak/orders/' + orderId, {
-            token: await jwt('CUSTOMER', '01022223333'),
+            caller: await caller('CUSTOMER', '01022223333'),
             status: 403,
           });
         }
       );
       await scenario(
-        'order and daily data projections are authenticated and KST-bound',
+        'order and daily data projections use internal caller context and KST dates',
         async () => {
           const initial = await order();
           quoteId = String(initial.quotes[0].id);
@@ -383,7 +321,7 @@ test(
             await call(api, 'GET', '/api/v1/dandorak/' + path, { query: q });
           await call('DDK-005', 'GET', '/api/v1/dandorak/customer/duplicate-orders', {
             query: { date, phone: base.phone },
-            token: await customerToken(),
+            caller: await customerCaller(),
           });
           await call('DDK-040', 'GET', '/api/v1/dandorak/order-detail', { query: { id: orderId } });
           await call('DDK-046', 'GET', '/api/v1/dandorak/order-lookup/' + orderId);
@@ -503,7 +441,7 @@ test(
         async () => {
           await call('DDK-084', 'GET', '/api/v1/dandorak/payment-requests/by-order', {
             query: { orderId },
-            token: await customerToken(),
+            caller: await customerCaller(),
           });
           await call('DDK-086', 'GET', '/api/v1/dandorak/payment-requests/list', {
             query: { orderId },
@@ -555,14 +493,14 @@ test(
         }
       );
       await scenario(
-        'cancel/restore are explicit, scoped and keep availability synchronized',
+        'cancel/restore are explicit, owner-checked and keep availability synchronized',
         async () => {
           let state = await order();
           const args = {
             body: {},
             key: keys(),
             version: state.version,
-            token: await customerToken(),
+            caller: await customerCaller(),
           };
           const cancelled = await call(
             'DDK-047',
@@ -584,7 +522,7 @@ test(
             body: {},
             key: keys(),
             version: state.version,
-            token: await customerToken(),
+            caller: await customerCaller(),
             status: 403,
           });
           await call('DDK-132', 'POST', '/api/v1/dandorak/orders/' + orderId + '/restore', {
@@ -700,7 +638,7 @@ test(
           });
         }
       );
-      await scenario('statistics and customer/regular data use scoped actual records', async () => {
+      await scenario('statistics and customer/regular data use actual customer records', async () => {
         for (const [api, path] of [
           ['DDK-115', 'daily'],
           ['DDK-116', 'weekday-monthly'],
@@ -712,39 +650,35 @@ test(
           await call(api, 'GET', '/api/v1/dandorak/settlement/' + path, {
             query: { startDate: date, endDate: date },
           });
-        const administrator = await new SignJWT({ role: 'ADMIN' })
-          .setProtectedHeader({ alg: 'HS256', typ: 'JWT', kid: 'test-ops' })
-          .setIssuer('test-ops').setAudience('tenAPI').setSubject('test-admin-no-phone')
-          .setJti(randomUUID()).setIssuedAt().setExpirationTime('5m')
-          .sign(new TextEncoder().encode(secret));
-        const initial = await call('DDK-108','GET','/api/v1/dandorak/regular-orders/bootstrap',{token:administrator});
+        const administrator={'X-Internal-Client':'test-ops','X-Actor-Id':'test-admin-no-phone','X-Actor-Role':'ADMIN'};
+        const initial = await call('DDK-108','GET','/api/v1/dandorak/regular-orders/bootstrap',{caller:administrator});
         assert.ok(initial.menus.length > 0);
         await call('DDK-135', 'POST', '/api/v1/dandorak/identity/resolve', {
           body: { value: base.phone },
-          token: await customerToken(),
+          caller: await customerCaller(),
         });
         const bootstrap = await call(
           'DDK-108',
           'GET',
           '/api/v1/dandorak/regular-orders/bootstrap',
-          { token: await customerToken() }
+          { caller: await customerCaller() }
         );
         clientId = String(bootstrap.clients.rows[0].id);
         await call('DDK-109', 'GET', '/api/v1/dandorak/regular-orders/history', {
           query: { clientId },
-          token: await customerToken(),
+          caller: await customerCaller(),
         });
         await call('DDK-060', 'GET', '/api/v1/dandorak/orders/payment-profile', {
           query: { phone: base.phone },
-          token: await customerToken(),
+          caller: await customerCaller(),
         });
         await call('DDK-110', 'GET', '/api/v1/dandorak/regular-orders/payment-profile', {
           query: { clientId },
-          token: await customerToken(),
+          caller: await customerCaller(),
         });
         await call('DDK-112', 'GET', '/api/v1/dandorak/regular-orders/invoice-range', {
           query: { clientId, startMonth: '2030-01', endMonth: '2030-01' },
-          token: await customerToken(),
+          caller: await customerCaller(),
         });
       });
       await scenario(
@@ -752,7 +686,6 @@ test(
         async () => {
           await call('DDK-034', 'GET', '/api/v1/dandorak/marketing-analysis/monthly', {
             query: { businessId: '9002', month: '2030-01' },
-            status: 403,
           });
           const business = await bootstrap.query('SELECT id FROM sp_business WHERE place_id=9001');
           const businessId = String((business[0] as Array<{ id: string }>)[0]!.id);
@@ -800,15 +733,15 @@ test(
           await call('DDK-034', 'GET', '/api/v1/dandorak/marketing-analysis/monthly', {
             query: { businessId, month: '2030-01' },
           });
-          const token = await customerToken();
+          const context = await customerCaller();
           await call('DDK-093', 'PATCH', '/api/v1/dandorak/push/subscription', {
             body: { deviceFingerprint: 'V2_DEVICE', fcmToken: 'V2_TOKEN' },
-            token,
+            caller: context,
           });
           const subscription = await call('DDK-094', 'POST', '/api/v1/dandorak/push/subscription', {
             body: { deviceFingerprint: 'V2_DEVICE', fcmToken: 'V2_TOKEN' },
             key: keys(),
-            token,
+            caller: context,
           });
           assert.equal(subscription.result.registered, true);
         }
@@ -840,7 +773,7 @@ test(
           assert.equal(after.order.detailedAddress, '합성 장소');
           await call('DDK-083', 'GET', '/api/v1/dandorak/payment-requests/monthly', {
             query: { orderId },
-            token: await customerToken(),
+            caller: await customerCaller(),
           });
           const settlement = await call(
             'DDK-111',
@@ -848,7 +781,7 @@ test(
             '/api/v1/dandorak/regular-orders/settlement',
             {
               query: { clientId, startMonth: '2030-01', endMonth: '2030-01' },
-              token: await customerToken(),
+              caller: await customerCaller(),
             }
           );
           assert.ok(BigInt(settlement[0].amount) > 0n);
@@ -874,33 +807,33 @@ test(
             key,
             status: 409,
           });
+          const systemCaller = { 'X-Internal-Client': 'new-local-project' };
           const saved = await call('DDK-064', 'POST', '/api/v1/dandorak/orders', {
-            body: base,
-            key: keys(),
+            body: base, key: keys(), caller: systemCaller,
           });
           const result = await call(
             'DDK-128',
             'GET',
-            '/api/v1/dandorak/operations/' + saved.operationId
+            '/api/v1/dandorak/operations/' + saved.operationId, { caller: systemCaller }
           );
           assert.equal(result.committed, true);
           assert.equal(result.result.id, saved.result.id);
           await call('DDK-128', 'GET', '/api/v1/dandorak/operations/' + saved.operationId, {
-            token: await jwt('CUSTOMER', '01000000000'),
+            caller: await caller('CUSTOMER', '01000000000'),
             status: 404,
           });
           const store = new MysqlCommandStore(db),
             commands = new IdempotentCommands(store),
             raceKey = keys(),
             identity = {
-              serviceId: 'test-ops',
-              subject: 'abort-test',
+              clientId: 'test-ops',
+              actorId: 'abort-test',
               action: 'DDK-064',
               resourceKey: 'orders/new',
             };
           const raceScope = canonicalJson([
-            identity.serviceId,
-            identity.subject,
+            identity.clientId,
+            identity.actorId,
             identity.action,
             identity.resourceKey,
           ]);
@@ -934,7 +867,7 @@ test(
             (
               await store.lookup(
                 operationStorageKey(raceScope, raceKey),
-                operationOwner(identity.serviceId, identity.subject)
+                operationOwner(identity.clientId, identity.actorId)
               )
             )?.state,
             'ABORTED'
@@ -981,7 +914,7 @@ test(
           });
           await call('DDK-026', 'GET', '/api/v1/dandorak/invoice', {
             query: { id: quoteId },
-            token: await customerToken(),
+            caller: await customerCaller(),
           });
           await call('DDK-095', 'GET', '/api/v1/dandorak/quote/print', {
             query: { id: quoteId, watermark: '시험' },
@@ -991,7 +924,7 @@ test(
           });
           await call('DDK-026', 'GET', '/api/v1/dandorak/invoice', {
             query: { id: quoteId },
-            token: await jwt('CUSTOMER', '01000000000'),
+            caller: await caller('CUSTOMER', '01000000000'),
             status: 403,
           });
         }
@@ -1007,7 +940,7 @@ test(
           const bytes = Buffer.from(await workbook.xlsx.writeBuffer());
           const multipart = await supertest(app.getHttpServer())
             .post('/api/v1/dandorak/payment-management/upload')
-            .set('Authorization', 'Bearer ' + (await adminToken()))
+            .set(await adminCaller())
             .attach('file', bytes, {
               filename: 'synthetic.xlsx',
               contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -1363,6 +1296,9 @@ test(
             })),
           };
           await call('JOB-007', 'POST', '/api/v1/dandorak/internal/jobs/push/ack', {
+            body: ack, key: keys(), caller: await caller('ADMIN', '01011112222', 'other-local-project'), status: 409,
+          });
+          await call('JOB-007', 'POST', '/api/v1/dandorak/internal/jobs/push/ack', {
             body: ack,
             key: keys(),
           });
@@ -1373,7 +1309,7 @@ test(
         }
       );
       await scenario(
-        'real capacity thresholds, service-only authorization and refused writes preserve data',
+        'real capacity thresholds, internal system context and refused writes preserve data',
         async () => {
           await bootstrap.execute(
             "INSERT INTO district_master(province,district,minimum_order_amount,delivery_fee) VALUES ('V2_CAP','V2_CAP',50000,10000)"
@@ -1394,7 +1330,7 @@ test(
               assert.equal(result.minimumOrderAmount, i === 8 ? '50000' : i === 9 ? '75000' : null);
             }
           }
-          const token = await jwt('CUSTOMER', '01012345678');
+          const context = await caller('CUSTOMER', '01012345678');
           const input = {
             ...base,
             phone: '01012345678',
@@ -1406,18 +1342,18 @@ test(
           await call('DDK-064', 'POST', '/api/v1/dandorak/orders', {
             body: input,
             key: keys(),
-            token,
+            caller: context,
             status: 422,
           });
           await call('DDK-064', 'POST', '/api/v1/dandorak/orders', {
             body: { ...input, admin: true },
             key: keys(),
-            token,
+            caller: context,
             status: 400,
           });
           await call('DDK-127', 'POST', '/api/v1/dandorak/orders/preview', {
             body: { ...input, serviceChargeMode: 'MANUAL' },
-            token,
+            caller: context,
             status: 403,
           });
           const count = await bootstrap.query(

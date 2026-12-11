@@ -2,7 +2,9 @@
 
 ## 기준 및 범위
 
-현재 기준은 사용자 첨부 `DANDORAK_API_DEVELOPMENT_SPEC_v2.xlsx`(118 HTTP API·8 내부 작업)입니다. 최초 명세는 개발 기준에서 교체했습니다. [카탈로그](../src/dandorak/spec/catalog.json)는 원문 필드 **후보**와 요구사항의 추적 자료이며 런타임 라우트나 임의 CRUD를 생성하는 입력이 아닙니다. 확정 요청·응답·필수 필드는 [OpenAPI](openapi.json)를 따릅니다.
+접속·인증은 후속 사용자 지시의 [localhost 내부 호출 정책](internal-api.md)을 적용합니다. 서비스 자격증명과 프로젝트별 접근 목록을 제거하고 사용자 로그인 검증은 호출 프로젝트에 둡니다. 메타데이터를 생략한 시스템 호출은 ADMIN이며, 전달된 CUSTOMER 컨텍스트의 DB 소유권 비교는 유지합니다.
+
+업무 기준은 사용자 첨부 `DANDORAK_API_DEVELOPMENT_SPEC_v2.xlsx`(118 HTTP API·8 내부 작업)입니다. 최초 명세는 개발 기준에서 교체했습니다. [카탈로그](../src/dandorak/spec/catalog.json)는 원문 필드 **후보**와 요구사항의 추적 자료이며 런타임 라우트나 임의 CRUD를 생성하는 입력이 아닙니다. 확정 요청·응답·필수 필드는 [OpenAPI](openapi.json)를 따릅니다.
 
 DB는 제공 `dandorak.zip/dandorak.sql`의 MySQL Community Server 9.4.0 구조를 기준으로 합니다. 총 43개 중 단도락 업무 범위의 38개 테이블을 매핑했습니다. 관련 없는 송금 업무 5개는 제외하며 [provenance](schema/provenance.json)에 기록했습니다. 사용자 데이터 INSERT는 0건입니다. 테스트 DDL은 격리 DB에서만 적용합니다. 운영에서는 synchronize/migrationsRun/dropSchema를 항상 false로 두고 DDL·migration을 실행하지 않습니다.
 
@@ -14,7 +16,7 @@ HTTP Controller는 입력 검증/응답 전송을, Service는 권한·업무 규
 
 성공 JSON은 `{data,requestId}`, 오류는 `{error:{code,message},requestId}`입니다. requestId는 API가 생성하며 X-Request-ID로도 반환합니다. 파일은 StreamableFile과 MIME/Content-Disposition으로 반환합니다. 입력은 허용하지 않은 필드를 400으로 거부합니다. 목록은 page≥1, pageSize≤100 및 문자열 total을 사용하고 안정적인 ID 정렬을 적용합니다. 결제 원천 검색은 최대 366일·원천별 1,000개, 자동 후보는 최대 92일로 제한합니다. 범위를 초과하면 좁혀 조회해야 합니다.
 
-400 입력, 401 인증, 403 권한, 404 없음, 409 버전/중복/상태 충돌, 413 크기 초과, 422 업무 검증, 503 DB/필수 의존성 장애를 구분합니다. SQL·예외 문자열·토큰·카드번호·입력값은 오류에 복사하지 않습니다. 운영 로그는 requestId·서비스 ID·상태·시간만 기록합니다.
+400 입력, 403 내부 접속/업무 역할, 404 없음, 409 버전/중복/상태 충돌, 413 크기 초과, 422 업무 검증, 503 DB/필수 의존성 장애를 구분합니다. SQL·예외 문자열·토큰·카드번호·입력값은 오류에 복사하지 않습니다. 운영 로그는 requestId·호출 프로젝트 이름·상태·시간만 기록합니다.
 
 ## 금액·시간·JSON
 
@@ -39,7 +41,7 @@ JSON·요금·저장 시각·세금 양식 등 확인 자료는 기존 `toanyOff
 
 ## 중복·동시성·복구
 
-쓰기에는 Idempotency-Key(1~128 ASCII)와 본문·버전을 포함한 SHA-256을 사용합니다. 범위는 서비스 ID+사용자 sub+API ID+자원입니다. 같은 키/본문은 저장 결과를 재현하고 다른 본문은 409입니다. 재현 전에도 현재 권한을 검사합니다. 수정은 If-Match 또는 명시적 원천 version/previewKey로 충돌을 검사합니다.
+쓰기에는 Idempotency-Key(1~128 ASCII)와 본문·버전을 포함한 SHA-256을 사용합니다. 범위는 내부 호출 프로젝트 이름+사용자 ID(생략 시 system)+API ID+자원입니다. 쓰기와 작업 복구에는 X-Internal-Client가 필요하며 권한 등록은 아닙니다. 같은 키/본문은 저장 결과를 재현하고 다른 본문은 409입니다. 재현 전에도 현재 내부 호출 컨텍스트의 역할·객체 조건을 검사합니다. 수정은 If-Match 또는 명시적 원천 version/previewKey로 충돌을 검사합니다.
 
 기존 `dandorak_kakao_order_mutations`와 `dandorak_kakao_quote_requests`를 **공통 작업 저장 어댑터**로 사용합니다. 새 테이블은 만들지 않습니다. 테이블명이 기존 채널 이름이어도 카카오 주문 로직을 구현한 것은 아닙니다. `p2`+해시 namespace를 사용해 기존 요청과 구분하고 control의 order_id/quote_id는 NULL로 둡니다. 제어 상태는 EXECUTING/FAILED/ABORTED/COMMITTED, 결과는 소유자 해시와 함께 저장합니다. 업무 데이터·결과·COMMITTED는 원자적으로 커밋됩니다.
 
@@ -57,10 +59,10 @@ MySQL READ COMMITTED, 행 잠금, 제한된 GET_LOCK을 사용합니다. 이 잠
 
 CARD_ONLINE 신규 번호는 Luhn/유효기간 검증 후 32바이트 CARD_ENCRYPTION_KEY_BASE64로 AES-256-GCM 암호화합니다. 키가 없으면 해당 요청만 503입니다. 키가 설정됐지만 잘못되면 시작 시 거부합니다. 응답/로그/작업 결과에 평문·암호문을 내보내지 않습니다. 기존 OPS 암호문을 임의 재암호화/복호화하지 않고 명시적 수정에서 보존합니다. 현재 API에는 카드번호 복호화·외부 결제 실행 기능이 없습니다. 기존 카드 키와 신규 키의 운영 보존/교체는 별도 비밀 관리 절차로 관리합니다.
 
-내부 JOB 경로는 `/api/v1/dandorak/internal/jobs`에 있으며 ADMIN+개별 JOB scope가 필요합니다. JOB-001은 28일 집계, 002는 다음날 문자 대상 데이터, 003~006은 DB rule/template를 사용한 작업 생성, 007은 claim/ack와 토큰 만료 저장, 008은 최대 28일 가용량 재계산입니다. 타이머·cron·외부 SDK는 없습니다. 업무 시계는 서버 KST입니다. rule/template가 없거나 비활성이면 생성 없이 skipped를 반환하며 임의 기본 데이터를 심지 않습니다.
+내부 JOB 경로는 `/api/v1/dandorak/internal/jobs`에 있으며 내부 ADMIN/시스템 컨텍스트를 사용합니다. JOB-001은 28일 집계, 002는 다음날 문자 대상 데이터, 003~006은 DB rule/template를 사용한 작업 생성, 007은 claim/ack와 토큰 만료 저장, 008은 최대 28일 가용량 재계산입니다. 타이머·cron·외부 SDK는 없습니다. 업무 시계는 서버 KST입니다. rule/template가 없거나 비활성이면 생성 없이 skipped를 반환하며 임의 기본 데이터를 심지 않습니다.
 
-푸시 claim은 SKIP LOCKED, 2분 lease, 최대 5회, 실패 backoff를 사용합니다. lease는 서비스·사용자·수신자 ID 집합에 묶이고 ack가 만료/변조되면 409입니다. SENT/EXPIRED 대상은 재선점에서 제외합니다. 발송 후 ack 이전 호출 서버가 죽으면 외부 중복 전달 가능성이 있으므로 호출 서비스도 안정적인 jobId로 중복을 제어해야 합니다. claim 응답 토큰은 JOB-007 권한의 발송 서버에만 전달하며 로그에 기록하지 않습니다. 운영 전 기존 enqueue/발송 실행자를 중복 가동하지 않도록 전환합니다.
+푸시 claim은 SKIP LOCKED, 2분 lease, 최대 5회, 실패 backoff를 사용합니다. lease는 내부 호출 프로젝트·사용자·수신자 ID 집합에 묶이고 ack가 만료/변조되면 409입니다. SENT/EXPIRED 대상은 재선점에서 제외합니다. 발송 후 ack 이전 호출 서버가 죽으면 외부 중복 전달 가능성이 있으므로 호출 서비스도 안정적인 jobId로 중복을 제어해야 합니다. claim 응답 토큰은 작업을 선점한 내부 발송 서버에만 전달하며 로그에 기록하지 않습니다. 운영 전 기존 enqueue/발송 실행자를 중복 가동하지 않도록 전환합니다.
 
 ## 추가 확인
 
-제공 DDL이나 제외 기능의 추가 자료를 요구하지 않습니다. 운영 웹별 신뢰할 로그인 세션/역할을 이 인증 계약에 연결하는 수용 검증, 서버 키·DB 최소 권한·내부 연결·포트·도메인 설정, 외부 발송 측 중복 방지 및 실제 세금 업로드 수용 확인은 각 서비스의 이전 단계 조건입니다. 이는 전체 API 구현의 선행 차단 사유로 취급하지 않습니다.
+제공 DDL이나 제외 기능의 추가 자료를 요구하지 않습니다. 운영 웹별 로그인 세션/역할을 내부 메타데이터에 연결하는 수용 검증, DB 최소 권한·내부 연결·포트 설정, 외부 발송 측 중복 방지 및 실제 세금 업로드 수용 확인은 각 서비스의 이전 단계 조건입니다. 이는 전체 API 구현의 선행 차단 사유로 취급하지 않습니다.

@@ -134,11 +134,11 @@ export class OrderService {
     };
   }
   async list(r: RequestWithId, q: z.infer<typeof orderSearch>) {
-    const principal = actor(r);
+    const caller = actor(r);
     if (q.phone) owner(r, q.phone);
     const clauses: string[] = [];
     const args: Array<string | number> = [];
-    const phone = principal.user.role === 'CUSTOMER' ? principal.user.phone : q.phone;
+    const phone = caller.role === 'CUSTOMER' ? caller.phone : q.phone;
     if (phone) {
       clauses.push('phone = ?');
       args.push(phone);

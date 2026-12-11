@@ -55,9 +55,9 @@ export interface CommandStore<Tx extends CommandTransaction> {
   transaction<T>(work: (tx: Tx) => Promise<T>): Promise<T>;
 }
 export interface CommandIdentity {
-  /** All values originate from verified server-side identity and the approved action, not headers. */
-  serviceId: string;
-  subject: string;
+  /** Client and actor labels come from trusted loopback metadata; the action and resource come from the API implementation. */
+  clientId: string;
+  actorId: string;
   action: string;
   resourceKey: string;
 }
@@ -68,15 +68,15 @@ export class IdempotentCommands<Tx extends CommandTransaction> {
     key: string;
     /** Validated effect-bearing body, path, query and version must all be included. */
     input: JsonValue;
-    /** Re-check scope/ownership before returning either a replay or a new result. */
+    /** Re-check role/ownership before returning either a replay or a new result. */
     authorize: () => Promise<void>;
     work: (tx: Tx) => Promise<JsonValue>;
   }): Promise<{ result: JsonValue; replayed: boolean }> {
     requireRule(/^[\x21-\x7e]{1,128}$/.test(options.key));
     await options.authorize();
-    const { serviceId, subject, action, resourceKey } = options.identity;
-    requireRule([serviceId, subject, action, resourceKey].every((value) => value.length > 0));
-    const scope = canonicalJson([serviceId, subject, action, resourceKey]);
+    const { clientId, actorId, action, resourceKey } = options.identity;
+    requireRule([clientId, actorId, action, resourceKey].every((value) => value.length > 0));
+    const scope = canonicalJson([clientId, actorId, action, resourceKey]);
     const hash = requestHash(options.input);
     return this.store.transaction(async (tx) => {
       const previous = await tx.getOperationForUpdate(scope, options.key, hash);

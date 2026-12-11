@@ -1,3 +1,5 @@
+import { LocalRequestGuard } from '../../src/internal/request-context';
+import { APP_GUARD } from '@nestjs/core';
 import 'reflect-metadata';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,7 +10,6 @@ import { readFile } from 'node:fs/promises';
 import { createConnection } from 'mysql2/promise';
 import { RowDataPacket } from 'mysql2';
 import { Test } from '@nestjs/testing';
-import { APP_GUARD } from '@nestjs/core';
 import request from 'supertest';
 import { databaseSettings } from '../../src/config/database-config';
 import { createMysqlDataSource, MysqlDatabase } from '../../src/database/mysql';
@@ -18,9 +19,6 @@ import { DandorakReadRepository } from '../../src/dandorak/read/read.repository'
 import { DandorakReadService } from '../../src/dandorak/read/read.service';
 import { DandorakReadController } from '../../src/dandorak/read/read.controller';
 import { configureApp } from '../../src/application';
-import { RequestWithId } from '../../src/common/http';
-import { VerifiedPrincipal } from '../../src/auth/auth';
-const principal: VerifiedPrincipal = { service: { id: 'test-ops', allowedDomains: ['dandorak'] }, user: { issuer: 'test-only-issuer', subject: 'test-user' } };
 test('MySQL 9.4 existing-schema query, binding, exact values, transactions, HTTP read and DB shutdown', { timeout: 45000 }, async t => {
   assert.match(process.env.TEST_DATABASE_MANAGED_CONTAINER ?? '', /^platform-api-test-[a-f0-9]+$/);
   assert.equal(process.env.DB_HOST, '127.0.0.1'); assert.equal(process.env.DB_NAME, 'platform_api_test');
@@ -82,12 +80,10 @@ test('MySQL 9.4 existing-schema query, binding, exact values, transactions, HTTP
       } finally { await source.destroy(); }
     });
     await t.test('actual bound query returns only explicit DTO fields and rejects injection', async () => {
-      assert.deepEqual(await service.districtPolicy(principal, { province: 'TEST_PROVINCE', district: 'TEST_DISTRICT' }),
+      assert.deepEqual(await service.districtPolicy({ province: 'TEST_PROVINCE', district: 'TEST_DISTRICT' }),
         { district: 'TEST_DISTRICT', deliveryFee: 10000, minimumOrderAmount: 50000 });
       assert.equal(await repository.districtPolicy("' OR 1=1 --", 'TEST_DISTRICT'), undefined);
-      await assert.rejects(service.districtPolicy(undefined, { province: 'TEST_PROVINCE', district: 'TEST_DISTRICT' }));
-      await assert.rejects(service.districtPolicy({ ...principal, service: { id: 'other', allowedDomains: ['other'] } },
-        { province: 'TEST_PROVINCE', district: 'TEST_DISTRICT' }));
+
     });
     await t.test('BIGINT, DECIMAL and DATETIME remain exact strings', async () => {
       const rows = await db!.session(s => s.query<RowDataPacket[]>(
@@ -109,13 +105,9 @@ test('MySQL 9.4 existing-schema query, binding, exact values, transactions, HTTP
       assert.deepEqual(rows.map(r => r.name), ['TEST_COMMIT']);
     });
     await t.test('HTTP Controller → Service → Repository → actual MySQL uses envelope and DTO validation', async () => {
-      // Test-only verified principal adapter. No test issuer or bypass is included in production.
-      const module = await Test.createTestingModule({ controllers: [DandorakReadController], providers: [
-        { provide: DandorakReadService, useValue: service },
-        { provide: APP_GUARD, useValue: { canActivate: (context: { switchToHttp(): { getRequest(): RequestWithId } }) => {
-          context.switchToHttp().getRequest().principal = principal; return true;
-        } } }
-      ] }).compile();
+      const module = await Test.createTestingModule({ controllers:[DandorakReadController],providers:[
+        {provide:DandorakReadService,useValue:service},{provide:APP_GUARD,useClass:LocalRequestGuard}
+      ]}).compile();
       const app = module.createNestApplication({ logger: false }); configureApp(app); await app.init();
       try {
         const response = await request(app.getHttpServer()).get('/api/v1/dandorak/customer/district-policy')
@@ -146,7 +138,7 @@ test('MySQL 9.4 existing-schema query, binding, exact values, transactions, HTTP
     });
     await t.test('real unique-key reservation serializes retries and survives a connection restart', async () => {
       const commands = new IdempotentCommands(new MysqlCommandStore(db!));
-      const options = { identity: { serviceId: 'test-ops', subject: 'test-user', action: 'DDK-064', resourceKey: 'test-only' },
+      const options = { identity: { clientId: 'test-ops', actorId: 'test-user', action: 'DDK-064', resourceKey: 'test-only' },
         key: 'mysql-retry-1', input: { version: '1', total: '10000' }, authorize: async () => {},
         work: async (tx: import('../../src/database/mysql-command-store').MysqlCommandTransaction) => {
           await tx.sql.query('INSERT INTO dandorak_checklist (name) VALUES (?)', ['TEST_IDEMPOTENT']);
@@ -165,7 +157,7 @@ test('MySQL 9.4 existing-schema query, binding, exact values, transactions, HTTP
     });
     await t.test('real transaction failure removes the reservation and all related writes', async () => {
       const commands = new IdempotentCommands(new MysqlCommandStore(db!));
-      const options = { identity: { serviceId: 'test-ops', subject: 'test-user', action: 'DDK-064', resourceKey: 'test-rollback' },
+      const options = { identity: { clientId: 'test-ops', actorId: 'test-user', action: 'DDK-064', resourceKey: 'test-rollback' },
         key: 'mysql-failure-1', input: {}, authorize: async () => {} };
       await assert.rejects(commands.execute({ ...options, work: async tx => {
         await tx.sql.query('INSERT INTO dandorak_checklist (name) VALUES (?)', ['TEST_ATOMIC_ROLLBACK']);

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: tenAPI · dandorak_official
-  version: 1.0.0
+  version: 1.1.0
 servers:
 - url: http://127.0.0.1:{port}
   variables:
@@ -63,7 +63,6 @@ paths:
                   longName: 소불고기 도시락
                   mainDish: 소불고기
                   price: 15000
-                  rawPrice: 15,000
                   includedItems:
                   - id: 201
                     name: 계란말이
@@ -260,7 +259,7 @@ components:
           items:
             type: integer
             minimum: 1
-            maximum: 9007199254740991
+            maximum: 2147483647
         categories:
           type: array
           items:
@@ -324,29 +323,32 @@ components:
           minimum: 1
           maximum: 9
         name:
-          type:
-          - string
-          - 'null'
+          type: string
+          maxLength: 6
         remark:
           type:
           - string
           - 'null'
+          maxLength: 25
         minPrice:
           type:
           - integer
           - 'null'
           minimum: 0
+          maximum: 8388607
         maxPrice:
           type:
           - integer
           - 'null'
           minimum: 0
+          maximum: 8388607
       required:
       - id
       - name
       - remark
       - minPrice
       - maxPrice
+      description: 요청 필터 적용 전 이미지가 있는 상품의 음수가 아닌 가격을 집계한다. 대상이 없으면 두 가격 모두 null이다.
     IncludedItem:
       type: object
       additionalProperties: false
@@ -354,10 +356,11 @@ components:
         id:
           type: integer
           minimum: 1
-          maximum: 9007199254740991
+          maximum: 2147483647
         name:
           type: string
           minLength: 1
+          maxLength: 8
       required:
       - id
       - name
@@ -368,31 +371,24 @@ components:
         id:
           type: integer
           minimum: 1
-          maximum: 9007199254740991
+          maximum: 2147483647
         categoryId:
           type: integer
           minimum: 1
           maximum: 9
         shortName:
-          type:
-          - string
-          - 'null'
+          type: string
+          maxLength: 8
         longName:
-          type:
-          - string
-          - 'null'
+          type: string
+          maxLength: 20
         mainDish:
-          type:
-          - string
-          - 'null'
+          type: string
+          maxLength: 40
         price:
           type: integer
           minimum: 9000
           maximum: 100000
-        rawPrice:
-          type:
-          - string
-          - number
         includedItems:
           type: array
           items:
@@ -404,7 +400,6 @@ components:
       - longName
       - mainDish
       - price
-      - rawPrice
       - includedItems
     Menu:
       type: object

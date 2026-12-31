@@ -1,7 +1,7 @@
-# dandorak_official · tenAPI 명세 v1.0
+# dandorak_official · tenAPI 명세 v1.1
 
 - **범위**　공식 웹사이트의 공개 메뉴 조회와 내부 DB 연결 점검
-- **기준**　`dandorak_official-db-access.md` 및 이관 결정 사항
+- **기준**　`dandorak_official-db-access.md` 및 이관 결정 사항, [복원한 MySQL 스키마](../스키마.md)
 - **연동용 파일**　[OpenAPI 3.1](./dandorak_official.openapi.yaml)
 
 | ID | tenAPI 경로 | 호출자 | 결과 |
@@ -27,7 +27,7 @@ M02 진단용 메뉴 표본 조회는 폐기한다. 대체 API나 CLI를 만들�
 
 ### 이미지 목록의 신뢰 경계
 
-웹 서버가 시작할 때마다(재배포 포함) `public/assets/images/goods`에서 확장자가 PNG, JPG, JPEG, WebP인 파일을 찾는다. 확장자는 대소문자를 구분하지 않는다. 확장자를 뺀 이름 전체가 숫자인 파일에서 양의 정수 ID를 추출하고 중복을 제거한다.
+웹 서버가 시작할 때마다(재배포 포함) `public/assets/images/goods`에서 확장자가 PNG, JPG, JPEG, WebP인 파일을 찾는다. 확장자는 대소문자를 구분하지 않는다. 확장자를 뺀 이름 전체가 숫자인 파일에서 1~2,147,483,647 범위의 정수 ID만 추출하고 중복을 제거한다.
 
 웹 서버는 이 목록을 메모리에 보관해 매 요청에 담는다. 실행 중 파일 변경은 다음 시작 때 반영한다. 브라우저가 보낸 `imageIds`는 무시한다. tenAPI는 목록을 저장하지 않는다. 이미지 URL은 웹에서 만든다.
 
@@ -59,7 +59,7 @@ Content-Type: application/json
 | maxPrice | 숫자 | 50000 | 원 단위 상한 포함 |
 | sort | 문자열 | category | category, price_asc, price_desc 중 하나 |
 
-가격은 각 값을 반올림한 뒤 9,000~100,000원으로 제한한다. 하한이 더 크면 두 값을 교환한다. 정수 ID는 1~9,007,199,254,740,991 범위에서 처리한다. 잘못된 JSON, 미정의 필드, null, 타입·열거값 위반은 400이다. 입력값을 SQL에 직접 삽입하지 않는다.
+가격은 각 값을 반올림한 뒤 9,000~100,000원으로 제한한다. 하한이 더 크면 두 값을 교환한다. 상품·구성품 ID는 1~2,147,483,647 범위에서 처리한다. 잘못된 JSON, 미정의 필드, null, 타입·열거값 위반은 400이다. 입력값을 SQL에 직접 삽입하지 않는다.
 
 ### 성공 응답 · HTTP 200
 
@@ -85,7 +85,6 @@ Content-Type: application/json
       "longName": "소불고기 도시락",
       "mainDish": "소불고기",
       "price": 15000,
-      "rawPrice": "15,000",
       "includedItems": [{"id": 201, "name": "계란말이"}]
     }
   ]
@@ -98,19 +97,18 @@ Content-Type: application/json
 |---|---|---|
 | filters | 객체 | imageIds를 제외한 정규화된 요청 4개 필드 |
 | categories[].id | 정수 | c.id |
-| categories[].name, remark | 각각 문자열 또는 null | c.name, c.remark |
+| categories[].name, remark | 문자열, 문자열 또는 null | c.name, c.remark |
 | categories[].minPrice, maxPrice | 각각 정수 또는 null | 이미지가 있는 상품의 최저·최고 가격. 집계 대상이 없으면 모두 null |
 | items[].id, categoryId | 각각 정수 | i.id, ip.category_id |
-| items[].shortName, longName, mainDish | 각각 문자열 또는 null | i.name, i.long_name, i.main_dish |
+| items[].shortName, longName, mainDish | 각각 문자열 | i.name, i.long_name, i.main_dish |
 | items[].price | 정수 | 원 단위 숫자 가격 |
-| items[].rawPrice | 문자열 또는 숫자 | 기존 웹 호환용 i.price 원본 |
 | items[].includedItems | 객체 배열 | 각 원소는 양의 정수 id와 비어 있지 않은 문자열 name만 포함 |
 
 ### 조회 규칙
 
 1. **카테고리** — `dandorak_category c`에서 `dandorak_item_position ip`와 `dandorak_item i`를 차례로 LEFT JOIN한다. 연결 조건은 `c.id = ip.category_id`, `ip.item_id = i.id`다. 이미지 조건은 i 조인에만 적용한다. 실재하는 1~9번 카테고리를 ID 오름차순으로 모두 반환한다. 요청 카테고리와 가격 필터는 집계에 적용하지 않는다.
-2. **상품** — 같은 키로 INNER JOIN하고 카테고리 범위, 이미지 목록, 선택 카테고리와 가격 필터를 적용한다. 배치 행마다 한 건을 반환한다. DISTINCT와 페이지 제한은 없다. 비교·집계·정렬·숫자 가격에 `CAST(REPLACE(i.price, ',', '') AS UNSIGNED)`를 사용한다.
-3. **구성품** — `i.included_item_set`은 배열 또는 JSON 배열 문자열이다. 각 원소의 id 또는 원소 자체를 양의 정수로 변환한다. 잘못된 JSON과 비배열은 빈 목록으로 처리한다. 전체 고유 ID를 모아 같은 상품 테이블에서 한 번에 조회한다. ID가 없으면 조회를 생략한다. 상품별 최초 등장 순서를 유지하고 중복 ID, 잘못된 값, 미조회 행, 빈 이름을 제외한다. 구성품 이름 조회에는 이미지·카테고리·가격 제한을 적용하지 않는다.
+2. **상품** — 같은 키로 INNER JOIN하고 카테고리 범위, 이미지 목록, 선택 카테고리와 가격 필터를 적용한다. 배치 행마다 한 건을 반환한다. DISTINCT와 페이지 제한은 없다. 비교·집계·정렬에는 정수 열 `i.price`를 직접 사용한다.
+3. **구성품** — `i.included_item_set`은 배열 또는 JSON 배열 문자열이다. 각 원소의 id 또는 원소 자체를 상품 ID 범위의 정수로 변환한다. SQL NULL, JSON null, 잘못된 JSON과 비배열은 빈 목록으로 처리한다. 전체 고유 ID를 모아 같은 상품 테이블에서 한 번에 조회한다. ID가 없으면 조회를 생략한다. 상품별 최초 등장 순서를 유지하고 중복 ID, 잘못된 값, 미조회 행, 빈 이름을 제외한다. 구성품 이름 조회에는 이미지·카테고리·가격 제한을 적용하지 않는다.
 
 카테고리 최저가는 **요청 가격 필터 적용 전**의 공개 상품 기준이다. 아래 열은 왼쪽부터 우선한다. 가격순도 카테고리별로 묶는다.
 
@@ -125,8 +123,7 @@ Content-Type: application/json
 ### 웹사이트 호환 처리
 
 - 브라우저의 `GET /api/menu`는 유지한다. 웹 서버에서 categories의 쉼표 구분과 반복 입력을 해석하고 범위 밖의 값을 제거한다. 유효한 값이 없으면 전체다. 유효하지 않은 sort는 category로, 숫자로 변환할 수 없는 가격은 해당 기본값으로 바꾼다. 이로써 내부 요청의 엄격한 검증이 기존 웹 입력 동작을 바꾸지 않는다.
-- 웹 응답은 `{ok:true, filters, categories, items}`를 유지한다. 필터 이름은 그대로 두고 카테고리와 상품 필드는 기존 snake_case로 변환한다. categoryId로 카테고리를 찾아 category_name, category_remark, category_min_price를 복원한다. 숫자 price는 item_price에 넣는다.
-- rawPrice는 기존 웹 응답의 price로 그대로 옮긴다. 예를 들어 원본이 "15,000"이면 price는 "15,000", item_price는 15000이다. 웹 응답에 rawPrice 키를 추가하지 않는다.
+- 웹 응답은 `{ok:true, filters, categories, items}`를 유지한다. 필터 이름은 그대로 두고 카테고리와 상품 필드는 기존 snake_case로 변환한다. categoryId로 카테고리를 찾아 category_name, category_remark, category_min_price를 복원한다. tenAPI의 정수 price를 기존 웹의 price와 item_price 양쪽에 동일하게 넣는다. 천 단위 구분은 화면에서만 적용한다.
 - 내부 호출 실패 시 기존 웹은 HTTP 500과 `{"ok":false,"message":"Menu query failed"}`만 반환한다.
 
 ## 3. H01 · 내부 DB 연결 점검
@@ -170,4 +167,28 @@ H01의 503은 위의 단순 상태 형식을 사용한다. 나머지 오류는 �
 | 잘못된 토큰 / 다른 용도의 토큰 | 두 경로 모두 401, DB 미접근 |
 | 구성품 쿼리 실패 / ping 실패 | 각각 500 전체 실패 / 503 및 연결 반환 |
 
-**매핑 전 확인**　첨부 자료에는 DDL이 없다. 실제 MySQL의 열 타입, NULL 허용 여부, 큰 정수 범위, 쉼표·비정상 가격의 UNSIGNED 변환과 기존 price 표기를 확인한다. 안전한 정수 범위를 넘는 값은 반올림하지 않고 계약을 재검토한다.
+<a id="mapping"></a>
+
+## 6. DDL 매핑 검증 결과
+
+[스키마.md](../스키마.md)의 세 테이블에서 M01이 읽는 11개 열과 외래 키 2개를 확인했다. H01은 연결만 확인하므로 테이블 매핑이 없다.
+
+| 테이블 | 열 | MySQL 타입 | NULL 허용 | API 처리 |
+|---|---|---|---|---|
+| dandorak_category | id | SMALLINT PK | 아니요 | 1~9만 사용 |
+| | name | VARCHAR(6) | 아니요 | name |
+| | remark | VARCHAR(25) | 예 | remark에 null 유지 |
+| dandorak_item_position | category_id | SMALLINT FK | 예 | c.id 참조, 상품 행의 categoryId |
+| | item_id | INT FK | 예 | i.id 참조 |
+| dandorak_item | id | INT PK | 아니요 | 상품 및 구성품 id |
+| | name | VARCHAR(8) | 아니요 | shortName 및 구성품 name |
+| | long_name | VARCHAR(20) | 아니요 | longName |
+| | main_dish | VARCHAR(40) | 아니요 | mainDish |
+| | price | MEDIUMINT | 아니요 | 정수 price 하나로 전달 |
+| | included_item_set | JSON | 예 | 구성품 ID를 추출해 includedItems로 변환 |
+
+- 두 외래 키의 타입이 참조 대상과 일치한다. 한쪽 키가 NULL인 배치는 상품 INNER JOIN에서 빠진다. 카테고리 LEFT JOIN은 유효한 배치가 없어도 카테고리를 유지한다. 배치 PK인 BIGINT id는 반환하지 않는다. 배치 쌍에 UNIQUE 제약이 없어 중복 배치를 유지한다.
+- price는 부호 있는 MEDIUMINT다. 0~8,388,607원은 요청 가격 필터와 무관하게 카테고리 집계에 포함할 수 있다. 음수는 기존 UNSIGNED 변환 시 큰 양수로 바뀔 수 있어 공개 가격 집계에서 제외한다. 이 조건은 LEFT JOIN의 상품 조인 조건과 정렬용 최저가 집계 양쪽에 적용한다. 음수만 있으면 두 집계값 모두 null이다.
+- JSON 타입은 배열 구조까지 보장하지 않는다. 드라이버가 반환한 배열 또는 JSON 배열 문자열을 처리하고 NULL 및 비배열은 빈 배열로 변환한다.
+
+**검증 범위**　Git에 남은 DDL 기준으로 검증했다. 배포 전 운영 스키마 변경 여부와 음수 가격 존재 여부를 확인하고, 실제 웹 결과는 5절 기준으로 비교한다.

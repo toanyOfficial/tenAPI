@@ -15,16 +15,16 @@ npm start
 
 - PORT 기본값은 3000이다. DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD를 지정한다. 계정에는 dandorak_category, dandorak_item_position, dandorak_item 세 테이블의 SELECT만 부여한다.
 - 같은 호스트의 MySQL에는 DB_SOCKET으로 Unix 소켓 경로를 지정할 수 있다. 로컬 TCP로 caching_sha2_password 인증을 사용할 때는 DB_PUBLIC_KEY_FILE에 신뢰할 수 있는 MySQL 서버 공개 키 PEM 경로를 지정한다. 공개 키는 DB 연결 전체를 암호화하지 않으므로 이 구성은 로컬 통신용이다.
-- MENU_TOKEN과 HEALTH_TOKEN은 각각 별도로 생성한다. 예를 들어 `openssl rand -hex 32`를 두 번 실행한다. 전자는 웹 서버에, 후자는 점검 도구에만 전달한다. .env는 서비스 계정만 읽도록 한다. 외부 프록시에 내부 경로를 등록하지 않는다.
+- 같은 서버의 모든 로컬 프로세스가 두 경로를 호출할 수 있다. 외부 프록시나 포트 포워딩으로 tenAPI를 공개하지 않는다. DB 계정 정보가 있는 .env는 서비스 계정만 읽도록 한다.
 
 ## 호출
 
-다음 예시는 호출 측에 각 토큰이 환경 변수로 설정된 경우다.
+호출 프로젝트에는 TEN_API_URL만 설정한다. 운영 포트가 3900이면 `TEN_API_URL=http://127.0.0.1:3900`을 사용한다. 아래 예시는 기본 포트 3000 기준이다. 호출 시 외부 요청 헤더를 전달하지 않는다.
 
 ```sh
-curl -sS http://127.0.0.1:3000/health/db -H "Authorization: Bearer $HEALTH_TOKEN"
+curl -sS http://127.0.0.1:3000/health/db
 curl -sS http://127.0.0.1:3000/v1/menu/query \
-  -H "Authorization: Bearer $MENU_TOKEN" -H 'Content-Type: application/json' \
+  -H 'Content-Type: application/json' \
   --data '{"imageIds":[101,102,103],"categories":[7]}'
 ```
 
@@ -32,7 +32,7 @@ curl -sS http://127.0.0.1:3000/v1/menu/query \
 
 ## 검증
 
-- `npm test`는 DB 없이 실제 HTTP 요청으로 인증, 입력값, 장애 응답과 연결 반환을 확인한다.
+- `npm test`는 DB 없이 실제 HTTP 요청으로 로컬 접근 제한, 입력값, 장애 응답과 연결 반환을 확인한다.
 - `npm run test:mysql`은 Docker에서 mysql:9.4.0을 임시로 실행한다. 스키마.md에서 세 테이블을 추출하고 합성 데이터로 두 API를 호출한 뒤 컨테이너를 종료한다. 운영용 .env는 읽지 않는다.
 
 ## 단계별 호환성 검증

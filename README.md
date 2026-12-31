@@ -34,3 +34,7 @@ curl -sS http://127.0.0.1:3000/v1/menu/query \
 
 - `npm test`는 DB 없이 실제 HTTP 요청으로 인증, 입력값, 장애 응답과 연결 반환을 확인한다.
 - `npm run test:mysql`은 Docker에서 mysql:9.4.0을 임시로 실행한다. 스키마.md에서 세 테이블을 추출하고 합성 데이터로 두 API를 호출한 뒤 컨테이너를 종료한다. 운영용 .env는 읽지 않는다.
+
+## 단계별 호환성 검증
+
+[공식 홈페이지 회귀 검사와 내부 API 격리 시험](verification/README.md) · [전환 계획](docs/dandorak_web-api-migration-plan.md)

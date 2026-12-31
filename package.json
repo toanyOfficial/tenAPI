@@ -9,7 +9,12 @@
   "scripts": {
     "start": "node --env-file-if-exists=.env src/main.js",
     "test": "node --test test/api.test.js",
-    "test:mysql": "node --test test/mysql.test.js"
+    "test:mysql": "node --test test/mysql.test.js",
+    "verify:contracts": "node verification/run.js contracts",
+    "verify:dandorak-official": "node verification/run.js official",
+    "verify:s0": "node verification/run.js s0",
+    "verify:all": "node verification/run.js all",
+    "start:internal": "node src/internal/main.js"
   },
   "dependencies": {
     "mysql2": "^3.27.0"

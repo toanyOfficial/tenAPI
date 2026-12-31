@@ -1,0 +1,57 @@
+import { randomUUID } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { decide, writeReport } from './report.js';
+
+const mode = process.argv[2];
+const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
+const unit = async () =>
+  execFileSync(process.execPath, ['--test', 'test/api.test.js', 'test/s0/*.test.js'], {
+    env: { PATH: process.env.PATH },
+    stdio: 'inherit',
+    timeout: 60000
+  });
+const official = async (row) => {
+  row.phase = 'prepare';
+  const { verifyOfficial } = await import('./official.js');
+  await verifyOfficial(row);
+};
+const suites = {
+  contracts: { unit },
+  official: { official },
+  s0: { unit, official },
+  all: { unit, official, web: null, mixedLoad: null, fieldReview: null }
+};
+if (!Object.hasOwn(suites, mode)) throw Error('Unknown verification scope');
+const plan = suites[mode];
+const report = {
+  mode,
+  run: randomUUID(),
+  timestamp: new Date().toISOString(),
+  candidateCommit: git('rev-parse', 'HEAD'),
+  dirty: !!git('status', '--porcelain'),
+  results: []
+};
+for (const [id, execute] of Object.entries(plan)) {
+  const row = { id, status: 'PENDING' };
+  report.results.push(row);
+  if (!execute) {
+    if (id === 'fieldReview') row.status = 'MANUAL';
+    continue;
+  }
+  try {
+    await execute(row);
+    row.status = 'PASS';
+  } catch (err) {
+    const error = err.error ?? err;
+    // Never serialize subprocess arguments, HTTP payloads, environment or SQL.
+    row.status = ['prepare', 'docker', 'baseline'].includes(row.phase) ? 'BLOCKED' : 'FAIL';
+    row.reason = [row.phase, error.code || error.name].filter(Boolean).join(' / ');
+  }
+}
+report.status = decide(Object.keys(plan), report.results)
+  ? 'PASS'
+  : report.results.some((r) => r.status === 'FAIL')
+    ? 'FAIL'
+    : 'INCOMPLETE';
+writeReport(report);
+if (report.status !== 'PASS') process.exitCode = 1;

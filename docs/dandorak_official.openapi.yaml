@@ -2,6 +2,7 @@ openapi: 3.1.0
 info:
   title: tenAPI · dandorak_official
   version: 1.1.0
+  description: 같은 호스트에서 루프백으로 직접 호출한다. 외부 Host 및 프록시 전달 헤더를 거부한다.
 servers:
 - url: http://127.0.0.1:{port}
   variables:
@@ -13,8 +14,6 @@ paths:
     post:
       operationId: queryPublicMenu
       summary: 공개 메뉴 통합 조회
-      security:
-      - MenuToken: []
       requestBody:
         required: true
         content:
@@ -88,8 +87,8 @@ paths:
                 ok: false
                 code: INVALID_REQUEST
                 message: Invalid request
-        '401':
-          description: Unauthorized
+        '403':
+          description: Local requests only
           content:
             application/json:
               schema:
@@ -99,21 +98,17 @@ paths:
                   ok:
                     const: false
                   code:
-                    const: UNAUTHORIZED
+                    const: LOCAL_ONLY
                   message:
-                    const: Unauthorized
+                    const: Local requests only
                 required:
                 - ok
                 - code
                 - message
               example:
                 ok: false
-                code: UNAUTHORIZED
-                message: Unauthorized
-          headers:
-            WWW-Authenticate:
-              schema:
-                const: Bearer
+                code: LOCAL_ONLY
+                message: Local requests only
         '415':
           description: Expected application/json
           content:
@@ -184,8 +179,6 @@ paths:
     get:
       operationId: checkDatabase
       summary: 내부 MySQL ping
-      security:
-      - HealthToken: []
       responses:
         '200':
           description: 연결 성공
@@ -201,8 +194,8 @@ paths:
                 - ok
               example:
                 ok: true
-        '401':
-          description: Unauthorized
+        '403':
+          description: Local requests only
           content:
             application/json:
               schema:
@@ -212,21 +205,17 @@ paths:
                   ok:
                     const: false
                   code:
-                    const: UNAUTHORIZED
+                    const: LOCAL_ONLY
                   message:
-                    const: Unauthorized
+                    const: Local requests only
                 required:
                 - ok
                 - code
                 - message
               example:
                 ok: false
-                code: UNAUTHORIZED
-                message: Unauthorized
-          headers:
-            WWW-Authenticate:
-              schema:
-                const: Bearer
+                code: LOCAL_ONLY
+                message: Local requests only
         '503':
           description: 연결 실패
           content:
@@ -242,13 +231,6 @@ paths:
               example:
                 ok: false
 components:
-  securitySchemes:
-    MenuToken:
-      type: http
-      scheme: bearer
-    HealthToken:
-      type: http
-      scheme: bearer
   schemas:
     MenuQuery:
       type: object

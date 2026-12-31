@@ -21,7 +21,7 @@ const pool = mysql.createPool({
   user: required('DB_USER'), password: required('DB_PASSWORD'), database: required('DB_NAME'),
   charset: 'utf8mb4', connectionLimit: 10, queueLimit: 100, connectTimeout: 5000
 });
-const server = createApi(pool, { menuToken: required('MENU_TOKEN'), healthToken: required('HEALTH_TOKEN') });
+const server = createApi(pool);
 server.listen(port('PORT', 3000), '127.0.0.1', () => {
   console.log('tenAPI listening on 127.0.0.1:' + server.address().port);
 });

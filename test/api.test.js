@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { client } from './client.js';
-import { createApi } from '../src/api.js';
 import { normalize } from '../src/menu.js';
 
 test('normalization defaults, deduplication, rounding and bounds', () => {
@@ -12,16 +11,28 @@ test('normalization defaults, deduplication, rounding and bounds', () => {
   assert.equal(normalize({ imageIds: [], minPrice: 9000.5 }).filters.minPrice, 9001);
 });
 
-test('auth and validation precede DB access', async t => {
-  assert.throws(() => createApi({}, { menuToken: 'same', healthToken: 'same' }));
-  let calls = 0;
-  const request = await client(t, { getConnection() { calls++; throw Error(); } });
-  for (const response of [await request({}, 'health'), await request(undefined, 'menu'), await request({}, '')]) {
-    assert.equal(response.status, 401);
-    assert.equal(response.headers.get('www-authenticate'), 'Bearer');
+test('direct local calls need no credentials', async t => {
+  const request = await client(t, { getConnection: () => ({
+    ping() {}, execute() { return [[]]; }, release() {}
+  }) });
+  for (const response of [await request(), await request({ imageIds: [] })]) {
+    assert.equal(response.status, 200);
     assert.equal(response.headers.get('cache-control'), 'no-store');
   }
-  assert.equal((await request({}, 'menu', 'text/plain')).status, 415);
+});
+
+test('reject forwarded requests and invalid inputs before DB access', async t => {
+  let calls = 0;
+  const request = await client(t, { getConnection() { calls++; throw Error(); } });
+  for (const headers of [{ Forwarded: 'for=127.0.0.1' }, { 'X-Forwarded-For': '127.0.0.1' },
+    { 'X-Real-IP': '192.0.2.1' }, { 'X-Forwarded-Host': 'example.org' }]) {
+    for (const input of [undefined, { imageIds: [] }]) {
+      const response = await request(input, headers);
+      assert.equal(response.status, 403);
+      assert.equal(response.body.code, 'LOCAL_ONLY');
+    }
+  }
+  assert.equal((await request({}, { 'Content-Type': 'text/plain' })).status, 415);
   for (const input of ['{', null, {}, { imageIds: [0] }, { imageIds: [2147483648] },
     ...[{ categories: [10] }, { categories: ['1'] }, { extra: true }, { sort: 'random' },
       { minPrice: null }, { maxPrice: '10000' }].map(x => ({ imageIds: [], ...x }))]) {

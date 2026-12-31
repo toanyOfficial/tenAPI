@@ -19,7 +19,7 @@ M02 진단용 메뉴 표본 조회는 폐기한다. 대체 API나 CLI를 만들�
 ```
 
 - 두 서버는 같은 호스트에 둔다. tenAPI는 `http://127.0.0.1:<PORT>`에서만 수신한다. 포트는 배포 설정으로 지정한다. 두 내부 경로 모두 외부 프록시에서 공개하지 않는다.
-- 두 요청에 `Authorization: Bearer <token>`을 사용한다. 메뉴용과 점검용 비밀값을 분리해 각 경로에서 해당 값만 허용한다. 누락 또는 불일치 시 DB 접근 전에 401을 반환한다. 브라우저에 토큰을 전달하거나 로그에 기록하지 않는다.
+- 두 경로 모두 같은 호스트에서 직접 호출한다. 별도 인증 정보는 필요 없다. 접속 주소가 루프백이어야 하고 Host는 127.0.0.1, localhost 또는 [::1]이어야 한다. 포트는 생략할 수 있다. Forwarded, X-Forwarded-* 또는 X-Real-IP 헤더가 있으면 거부한다. 프록시가 헤더를 제거할 수 있으므로 외부 중계 자체를 금지한다.
 - 응답은 UTF-8 JSON이며 `Cache-Control: no-store`를 사용한다. 메뉴 요청은 읽기 전용이며 이미지 ID 배열을 본문에 담기 위해 POST를 사용한다.
 - 기존 웹의 DB 점검 경로와 CLI는 이관 후 제거한다. 일반 웹 상태 점검은 그대로 둔다. 웹 프로젝트에서 MySQL 접속 정보와 직접 조회 코드를 제거한다.
 
@@ -37,7 +37,6 @@ M02 진단용 메뉴 표본 조회는 폐기한다. 대체 API나 CLI를 만들�
 
 ```http
 POST /v1/menu/query HTTP/1.1
-Authorization: Bearer <menu-token>
 Content-Type: application/json
 ```
 
@@ -128,7 +127,7 @@ Content-Type: application/json
 
 ## 3. H01 · 내부 DB 연결 점검
 
-`GET /health/db`에 점검용 Bearer 토큰을 보낸다. 본문과 쿼리 파라미터는 없다. 연결 풀에서 연결을 빌려 ping을 한 번 실행하고 성공·실패 모두 빌린 연결을 반환한다. 테이블 권한이나 메뉴 데이터의 유효성은 검사하지 않는다.
+`GET /health/db` 요청에는 본문과 쿼리 파라미터는 없다. 연결 풀에서 연결을 빌려 ping을 한 번 실행하고 성공·실패 모두 빌린 연결을 반환한다. 테이블 권한이나 메뉴 데이터의 유효성은 검사하지 않는다.
 
 - 성공 시 HTTP 200과 `{"ok":true}`
 - 연결 대여 또는 ping 실패 시 HTTP 503과 `{"ok":false}`
@@ -143,13 +142,13 @@ H01의 503은 위의 단순 상태 형식을 사용한다. 나머지 오류는 �
 
 | 적용 | HTTP | code | message |
 |---|---|---|---|
-| 공통 | 401 | UNAUTHORIZED | Unauthorized |
+| 공통 | 403 | LOCAL_ONLY | Local requests only |
 | M01 | 400 | INVALID_REQUEST | Invalid request |
 | M01 | 415 | UNSUPPORTED_MEDIA_TYPE | Expected application/json |
 | M01 | 503 | DB_UNAVAILABLE | Database unavailable |
 | M01 | 500 | MENU_QUERY_FAILED | Menu query failed |
 
-401에는 `WWW-Authenticate: Bearer`를 포함한다. DB 연결 불가는 503, 연결 후 쿼리 또는 결과 변환 실패는 500이다. SQL, 접속 정보, 스택과 드라이버 오류는 응답에서 제외한다.
+DB 연결 불가는 503, 연결 후 쿼리 또는 결과 변환 실패는 500이다. SQL, 접속 정보, 스택과 드라이버 오류는 응답에서 제외한다.
 
 ## 5. 이관 검증 기준
 
@@ -164,7 +163,7 @@ H01의 503은 위의 단순 상태 형식을 사용한다. 나머지 오류는 �
 | 선택 필터에 맞는 상품 없음 | 200, items 빈 배열, 카테고리 집계 불변 |
 | 카테고리 7·9, 가격 동률, 복수 배치 | 세 정렬별 상품 ID와 카테고리 ID의 순서 및 행 수 일치 |
 | 구성품 중복·누락·이미지 없음·잘못된 JSON | 순서와 제외 규칙 준수, 이미지 없는 유효 구성품 포함 |
-| 잘못된 토큰 / 다른 용도의 토큰 | 두 경로 모두 401, DB 미접근 |
+| 외부 Host 또는 프록시 전달 헤더 | 두 경로 모두 403, DB 미접근 |
 | 구성품 쿼리 실패 / ping 실패 | 각각 500 전체 실패 / 503 및 연결 반환 |
 
 <a id="mapping"></a>

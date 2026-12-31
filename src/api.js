@@ -1,13 +1,13 @@
 import { createServer } from 'node:http';
-import { timingSafeEqual } from 'node:crypto';
 import { normalize, queryMenu } from './menu.js';
 
-function authorized(req, token) {
-  const match = /^Bearer +([^ ]+)$/i.exec(req.headers.authorization ?? '');
-  if (!match || req.headersDistinct.authorization.length !== 1) return false;
-  const actual = Buffer.from(match[1]);
-  const expected = Buffer.from(token);
-  return actual.length === expected.length && timingSafeEqual(actual, expected);
+// A local reverse proxy can also connect over loopback. Reject forwarded requests.
+function directLocalRequest(req) {
+  const peer = req.socket.remoteAddress;
+  return (peer === '127.0.0.1' || peer === '::1' || peer === '::ffff:127.0.0.1') &&
+    /^(localhost|127[.]0[.]0[.]1|\[::1\])(:[0-9]+)?$/i.test(req.headers.host ?? '') &&
+    !Object.keys(req.headers).some(key =>
+      key === 'forwarded' || key === 'x-real-ip' || key.startsWith('x-forwarded-'));
 }
 
 async function readMenu(req) {
@@ -29,10 +29,7 @@ async function readMenu(req) {
   }
 }
 
-export function createApi(pool, { menuToken, healthToken }) {
-  if (![menuToken, healthToken].every(t => typeof t === 'string' && /^[A-Za-z0-9._~+/-]+=*$/.test(t))
-      || menuToken === healthToken) throw new Error('Set distinct MENU_TOKEN and HEALTH_TOKEN');
-
+export function createApi(pool) {
   return createServer({ requestTimeout: 15000, headersTimeout: 10000 }, async (req, res) => {
     function send(status, body) {
       const json = JSON.stringify(body);
@@ -40,13 +37,10 @@ export function createApi(pool, { menuToken, healthToken }) {
       res.end(json);
     }
     const fail = (status, code, message) => send(status, { ok: false, code, message });
+    if (!directLocalRequest(req)) return fail(403, 'LOCAL_ONLY', 'Local requests only');
     const health = req.url === '/health/db' && req.method === 'GET';
     const menu = req.url === '/v1/menu/query' && req.method === 'POST';
     if (!health && !menu) return fail(404, 'NOT_FOUND', 'Not found');
-    if (!authorized(req, health ? healthToken : menuToken)) {
-      res.setHeader('WWW-Authenticate', 'Bearer');
-      return fail(401, 'UNAUTHORIZED', 'Unauthorized');
-    }
 
     let input;
     if (menu) {

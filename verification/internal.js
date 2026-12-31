@@ -1,3 +1,4 @@
+import { financeAccounts, exerciseFinance, seedFinance } from './s5/mysql.js';
 import { orderAccounts, exerciseOrders, seedOrders } from './s4/mysql.js';
 import { pushAccounts, exercisePush, seedPush } from './s3/mysql.js';
 import { reference } from './s2/compatibility.js';
@@ -119,7 +120,33 @@ export async function isolation(fixture, temp, api, web, credentials, report) {
     'order_payment_request'
   ])
     await db.query('GRANT INSERT,UPDATE,DELETE ON internal_fixture.' + table + " TO 'orders'@'%'");
+  report.phase = 'seed-s5';
+  const s5 = financeAccounts(token),
+    financePassword = token();
+  await seedFinance(db);
+  await db.query("CREATE USER 'finance'@'%' IDENTIFIED BY ?", [financePassword]);
+  for (const [rights, tables] of [
+    [
+      'SELECT',
+      'banks dandorak_order_header dandorak_order_detail dandorak_item order_payment_request dandorak_client'
+    ],
+    ['SELECT,UPDATE', 'tenapi_order_gate dandorak_quote_header'],
+    ['INSERT', 'tenapi_order_events'],
+    ['SELECT,INSERT', 'tenapi_transfer_exports'],
+    [
+      'SELECT,INSERT,UPDATE',
+      'tenapi_operation_receipts dandorak_ledger deposit_requests card_approval_details tax_invoice_sales settle_remained'
+    ],
+    ['SELECT,DELETE', 'tenapi_recipient_access'],
+    ['SELECT,INSERT,UPDATE,DELETE', 'recipients recipient_aliases dandorak_payment_order_map']
+  ])
+    for (const table of tables.split(' '))
+      await db.query('GRANT ' + rights + ' ON internal_fixture.' + table + " TO 'finance'@'%'");
   const candidate = {
+    INTERNAL_FINANCE_ENABLED: 'true',
+    INTERNAL_FINANCE_DB_USER: 'finance',
+    INTERNAL_FINANCE_DB_PASSWORD: financePassword,
+    INTERNAL_FINANCE_POOL_LIMIT: '4',
     INTERNAL_ORDERS_ENABLED: 'true',
     INTERNAL_ORDERS_DB_USER: 'orders',
     INTERNAL_ORDERS_DB_PASSWORD: ordersPassword,
@@ -133,7 +160,7 @@ export async function isolation(fixture, temp, api, web, credentials, report) {
     INTERNAL_WRITE_POOL_LIMIT: '3',
     INTERNAL_WRITE_DB_USER: 'writer',
     INTERNAL_WRITE_DB_PASSWORD: writerPassword,
-    INTERNAL_CLIENTS: JSON.stringify([account, webAccount, ...s2, ...s3, ...s4])
+    INTERNAL_CLIENTS: JSON.stringify([account, webAccount, ...s2, ...s3, ...s4, ...s5])
   };
   const check = async () => {
     const res = await fetch(api + '/health/db', {
@@ -147,7 +174,7 @@ export async function isolation(fixture, temp, api, web, credentials, report) {
     assert.equal((await menu.json()).items.length, 7);
   };
   report.phase = 'inverse-auth';
-  for (const client of [account, ...s2, ...s3, ...s4])
+  for (const client of [account, ...s2, ...s3, ...s4, ...s5])
     for (const path of ['/health/db', '/v1/menu/query']) {
       const menu = path === '/v1/menu/query';
       const response = await fetch(api + path, {
@@ -197,6 +224,8 @@ export async function isolation(fixture, temp, api, web, credentials, report) {
         const order = await fetch(url + edit.url, edit.init);
         assert.equal(order.status, 200);
         assert.equal((await order.json()).data.version, 0);
+        await exerciseFinance(url, s5, db, report, check, s4);
+        await compare(url, 'finance');
         await db.query('DELETE FROM internal_fixture.dandorak_item WHERE id=91');
         const price = signed(
           webAccount,
@@ -241,7 +270,7 @@ export async function isolation(fixture, temp, api, web, credentials, report) {
     }
     await check();
     const [rows] = await db.query(
-      "SELECT COUNT(*) AS total FROM information_schema.processlist WHERE user in ('observer','writer','push','orders')"
+      "SELECT COUNT(*) AS total FROM information_schema.processlist WHERE user in ('observer','writer','push','orders','finance')"
     );
     assert.equal(rows[0].total, 0);
   }

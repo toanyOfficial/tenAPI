@@ -14,6 +14,7 @@ const unit = async () =>
       'test/s1/*.test.js',
       'test/s2/*.test.js',
       'test/s3/*.test.js',
+      'test/s5/*.test.js',
       'test/s4/*.test.js'
     ],
     {
@@ -35,6 +36,7 @@ const suites = {
   s2: { unit, official },
   s3: { unit, official },
   s4: { unit, official },
+  s5: { unit, official },
   all: { unit, official, web: null, mixedLoad: null, fieldReview: null }
 };
 if (!Object.hasOwn(suites, mode)) throw Error('Unknown verification scope');

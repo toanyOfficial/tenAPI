@@ -1,0 +1,17 @@
+{
+  "name": "tenapi",
+  "version": "1.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/main.js",
+    "test": "node --test test/api.test.js",
+    "test:mysql": "node --test test/mysql.test.js"
+  },
+  "dependencies": {
+    "mysql2": "^3.27.0"
+  }
+}

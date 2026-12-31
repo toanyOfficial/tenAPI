@@ -19,6 +19,8 @@
     "verify:s4": "node verification/run.js s4",
     "verify:s5": "node verification/run.js s5",
     "verify:s6": "node verification/run.js s6",
+    "verify:s7": "node verification/run.js s7",
+    "verify:residual": "node verification/run.js residual",
     "verify:all": "node verification/run.js all",
     "start:internal": "node src/internal/main.js"
   },

@@ -1,4 +1,4 @@
-# S0–S6 공식 홈페이지 및 내부 API 호환성 검사
+# S0–S7 공식 홈페이지 및 내부 API 호환성 검사
 
 [검증 계획](../docs/dandorak_web-api-verification-plan.md)의 첫 실행 단위다. S0 착수 시 tenAPI main d887504, official main 0c40d95, web main e8514ac 및 refactor/tenapi-db-access d6d4e81은 [분석 기준](../docs/dandorak_web-api-gap-analysis.md)과 같았다. web은 DB223–236을 포함한 236개 매핑을 유지한다. 현장 카드 자동 완료와 매출·정산의 실제 차등 검사는 각각 W126과 W023·031 구현 시 수행한다.
 
@@ -181,3 +181,11 @@ DB195는 운영자 사전 준비 항목이다. [검증용 테이블](s6/schema.s
 쓰기마다 별도 멱등 키를 사용한다. 같은 키와 같은 내용은 저장한 응답을 재사용한다. 접수 이후 중단되면 이력에서 미완료 건만 찾는다. 통신 결과가 불명확하면 W125를 조회하고 같은 키로 확인한다. 확정 실패를 보정한 대상만 새 키로 제출한다. S6 쓰기는 전용 MySQL 잠금으로 직렬화한다. 직접 DB 작성자와 동시에 운영하지 않는다.
 
 npm run verify:s6는 official 브라우저·HTTP와 S1–S5, S6를 검사한다. 실제 운영 활성화 전 M-7에서 시험 사업장 선택·보정, 원본 정제, 월 마감 지표, 중단 후 복구 및 혼합 부하를 확인한다. 전환·복귀 시 수집기를 먼저 멈추고 접수 키와 대상별 커밋을 대사해 미완료만 인계한다. 운영 전환과 배포는 별도 승인 대상이다.
+
+## S7 구 문자 배치 및 DB 접속 제거 전 확인
+
+[운영 전환 조건과 X 12건](../docs/dandorak_web-s7-cutover.md) · [격리 검증](s7/mysql.js). W124는 기본 비활성이다. S7 및 all 검증에는 mysql-connector-python 9.4.0이 설치된 python3가 필요하다. 임시 설치라면 S7_PYTHON_PATH에 설치 디렉터리만 지정한다. 기존 S0–S6 환경에서 다음을 실행한다.
+
+- npm run verify:s7 — 단위·계약, official, S1–S7과 Python DB222 대조. 실제 문자 전송 없음.
+- WEB_REPO=/path/to/dandorak_web npm run verify:residual — web Git 저장소에서 명세 커밋과 origin/main을 읽는다. WEB_REV로 고정 SHA 지정 가능. 커밋에 없는 로컬 파일은 검사하지 않는다. 결과의 파일 목록은 summary.json에서 확인한다.
+- WEB_REPO=/path/to/dandorak_web npm run verify:all — 위 검사와 이행 승인 전 필수 항목을 함께 집계한다. 잔존 후보, web 비교 대기, 혼합 부하 대기, 현장 검토 미완료 중 하나라도 있으면 성공 처리하지 않는다.

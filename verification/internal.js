@@ -1,3 +1,4 @@
+import { seedLegacy, exerciseLegacy } from './s7/mysql.js';
 import { marketingAccounts, seedMarketing, exerciseMarketing } from './s6/mysql.js';
 import { financeAccounts, exerciseFinance, seedFinance } from './s5/mysql.js';
 import { orderAccounts, exerciseOrders, seedOrders } from './s4/mysql.js';
@@ -147,7 +148,12 @@ export async function isolation(fixture, temp, api, web, credentials, report) {
   const s6 = marketingAccounts(token),
     marketingPassword = token();
   await seedMarketing(db, marketingPassword);
+  report.phase = 'seed-s7';
+  const legacy = await seedLegacy(db);
   const candidate = {
+    INTERNAL_LEGACY_SMS_ENABLED: 'true',
+    INTERNAL_LEGACY_SMS_DB_USER: 'legacy_sms',
+    INTERNAL_LEGACY_SMS_DB_PASSWORD: legacy.password,
     INTERNAL_MARKETING_ENABLED: 'true',
     INTERNAL_MARKETING_DB_USER: 'marketing',
     INTERNAL_MARKETING_DB_PASSWORD: marketingPassword,
@@ -169,7 +175,7 @@ export async function isolation(fixture, temp, api, web, credentials, report) {
     INTERNAL_WRITE_POOL_LIMIT: '3',
     INTERNAL_WRITE_DB_USER: 'writer',
     INTERNAL_WRITE_DB_PASSWORD: writerPassword,
-    INTERNAL_CLIENTS: JSON.stringify([account, webAccount, ...s2, ...s3, ...s4, ...s5, ...s6])
+    INTERNAL_CLIENTS: JSON.stringify([account, webAccount, ...s2, ...s3, ...s4, ...s5, ...s6, legacy.account])
   };
   const check = async () => {
     const res = await fetch(api + '/health/db', {
@@ -183,7 +189,7 @@ export async function isolation(fixture, temp, api, web, credentials, report) {
     assert.equal((await menu.json()).items.length, 7);
   };
   report.phase = 'inverse-auth';
-  for (const client of [account, ...s2, ...s3, ...s4, ...s5, ...s6])
+  for (const client of [account, ...s2, ...s3, ...s4, ...s5, ...s6, legacy.account])
     for (const path of ['/health/db', '/v1/menu/query']) {
       const menu = path === '/v1/menu/query';
       const response = await fetch(api + path, {
@@ -237,6 +243,8 @@ export async function isolation(fixture, temp, api, web, credentials, report) {
         await compare(url, 'finance');
         await exerciseMarketing(url, s6, db, report, check);
         await compare(url, 'marketing');
+        await exerciseLegacy(url, db, port, legacy, s3, report, check);
+        await compare(url, 'legacy');
         await db.query('DELETE FROM internal_fixture.dandorak_item WHERE id=91');
         const price = signed(
           webAccount,
@@ -281,7 +289,7 @@ export async function isolation(fixture, temp, api, web, credentials, report) {
     }
     await check();
     const [rows] = await db.query(
-      "SELECT COUNT(*) AS total FROM information_schema.processlist WHERE user in ('observer','writer','push','orders','finance','marketing')"
+      "SELECT COUNT(*) AS total FROM information_schema.processlist WHERE user in ('observer','writer','push','orders','finance','marketing','legacy_sms')"
     );
     assert.equal(rows[0].total, 0);
   }

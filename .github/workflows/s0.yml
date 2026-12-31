@@ -1,4 +1,4 @@
-name: S0–S6 contracts
+name: S0–S7 contracts
 on:
   pull_request:
   workflow_dispatch:
@@ -46,12 +46,13 @@ jobs:
         with:
           bun-version: 1.5.0
       - run: npm ci --ignore-scripts && npm ci --prefix src/internal --ignore-scripts --legacy-peer-deps && npm ci --prefix verification --ignore-scripts
-      - run: npm run verify:s6
+      - run: python3 -m pip install mysql-connector-python==9.4.0
+      - run: npm run verify:s7
         env:
           OFFICIAL_REPO: .consumer
           CHROMIUM_BIN: /usr/bin/google-chrome
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: s6-results
+          name: s7-results
           path: verification/reports/

@@ -1,3 +1,4 @@
+import { legacyHandler } from './push/legacy.js';
 import { marketingHandler, checkSchema } from './marketing/index.js';
 import { financeHandler } from './finance/index.js';
 import { startRelay } from './orders/outbox.js';
@@ -125,6 +126,28 @@ async function start() {
       throw err;
     }
   }
+  let legacy;
+  if (process.env.INTERNAL_LEGACY_SMS_ENABLED === 'true') {
+    const user = required('LEGACY_SMS_DB_USER');
+    if (
+      [
+        options.user,
+        ...['WRITE', 'PUSH', 'ORDERS', 'FINANCE', 'MARKETING'].map(
+          (k) => process.env['INTERNAL_' + k + '_DB_USER']
+        )
+      ].includes(user)
+    )
+      throw Error('Separate legacy SMS account required');
+    legacy = mysql.createPool({
+      ...options,
+      user,
+      password: required('LEGACY_SMS_DB_PASSWORD'),
+      connectionLimit: 1,
+      dateStrings: true,
+      timezone: 'Z',
+      supportBigNumbers: true
+    });
+  }
   const server = createInternal(
     clients,
     lookupOperation(pool),
@@ -133,7 +156,8 @@ async function start() {
     push && pushHandler(push),
     orders && ordersHandler(orders, Boolean(finance)),
     finance && financeHandler(finance),
-    marketing && marketingHandler(marketing)
+    marketing && marketingHandler(marketing),
+    legacy && legacyHandler(legacy)
   );
   const relay = process.env.INTERNAL_ORDER_EVENTS_ENABLED === 'true';
   const tenant = clients.find(
@@ -149,7 +173,8 @@ async function start() {
       push?.end(),
       orders?.end(),
       finance?.end(),
-      marketing?.end()
+      marketing?.end(),
+      legacy?.end()
     ]);
   };
   server.once('error', () => {

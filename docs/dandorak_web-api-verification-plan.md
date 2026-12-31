@@ -1,6 +1,6 @@
 # 소비자별 자동 검증 계획
 
-**신규 API 검증 전체 PENDING**. web main 기존 시험의 별도 실행 기록은 아래에 있다. 아래 ID는 자동화할 검증 묶음 28개와 web 수동 흐름 8개, official 화면 확인 11개다. 사례 수, 기능 수, 검증 묶음 수를 더하지 않는다. [근거 SHA와 W 사전](dandorak_web-api-gap-analysis.md) · [CR 계약](dandorak_official-compatibility-review-request.md) · [이행 조건](dandorak_web-api-migration-plan.md).
+**S0 실행 범위는 [검증 안내](../verification/README.md)와 실행별 보고서 참조**. web main 기존 시험의 별도 실행 기록은 아래에 있다. 아래 ID는 자동화할 검증 묶음 28개와 web 수동 흐름 8개, official 화면 확인 11개다. 사례 수, 기능 수, 검증 묶음 수를 더하지 않는다. [근거 SHA와 W 사전](dandorak_web-api-gap-analysis.md) · [CR 계약](dandorak_official-compatibility-review-request.md) · [이행 조건](dandorak_web-api-migration-plan.md).
 
 ## 독립 기준
 
@@ -85,7 +85,7 @@ PASS 실제 성공, FAIL 실행 실패, PENDING 구현·실행 대기, BLOCKED �
 
 ## official 교차 검토 이후 필수 보완
 
-기존 공급자 test/api.test.js 4건과 official scripts/menu.test.mjs 4건을 Node 24.22.3에서 각각 실행해 8건 통과했다. official은 고정 SHA의 임시 사본에 express 4.22.3, dotenv 16.6.1을 설치했다. 해당 저장소에 잠금 파일이 없어 향후 비교에서는 두 사본에 같은 의존성 해석 결과를 고정한다. DB·HTTP 대역 시험이며 실제 Bun·MySQL 양버전 비교 및 아래 모든 후보 검증은 PENDING이다.
+기존 공급자 test/api.test.js 4건과 official scripts/menu.test.mjs 4건을 Node 24.22.3에서 각각 실행해 8건 통과했다. official은 고정 SHA의 임시 사본에 express 4.22.3, dotenv 16.6.1을 설치했다. 해당 저장소에 잠금 파일이 없어 향후 비교에서는 두 사본에 같은 의존성 해석 결과를 고정한다. 이는 설계 시점의 DB·HTTP 대역 시험 기록이다. 후속 S0 검사와 구분한다.
 
 - V01–09는 [CR-01–06](dandorak_official-compatibility-review-request.md)의 필터, SQL 의미, 순서, 공개 조건, 오류 헤더와 H01까지 동결한다. 같은 fixture의 배치 중복을 M01에서 유지하고 W023에서 상세당 한 번, W031에서 운송 표시 건수만 주문당 한 번 계산한다. 구성 108은 이미지 없이 id·name만 남아 음료 안내가 표시돼야 한다.
 - V06·09는 OpenAPI 적합성, 기존/후보 M01 전체 응답, 두 실제 official 서버의 브라우저 응답을 독립적으로 판정한다. 셋 중 하나라도 실패하면 차단한다. Node 시험 외에 운영과 일치하는 Bun 및 썸네일 생성 조건으로 두 웹 서버를 구동하고 격리 포트만 다르게 한다. 운영 버전을 모르면 해당 검증은 BLOCKED다.

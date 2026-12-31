@@ -185,18 +185,18 @@ web의 GET /api/settlement는 최고관리자 전용이다. W023도 같은 범�
 
 아래 DEC 번호는 추적용이다. 각 대안은 기술 검토 근거로 보존한다. [사용자 결정](dandorak_web-api-approval-checklist.md)은 설계 방향과 업무 중단 허용 범위 두 항목으로 묶는다. 개별 기술 대안을 다시 선택할 필요가 없다. CR-09–12와 OFFICIAL-REQ-001–012는 위 기준에 추가 적용한다.
 
-| 결정 ID | 기능명 | 기존 API | 제안 API | 분류 | 주요 변경 내용 | official 영향도 | 권장안 | 승인 상태 |
+| 결정 ID | 기능명 | 기존 API | 제안 API | 분류 | 주요 변경 내용 | official 영향도 | 권장안 | 설계 승인 상태 |
 |---|---|---|---|---|---|---|---|---|
-|DEC-001|공개 메뉴 계약|M01|W002·003·007·008·010·029|C, D 대안|web 판매 조건 분리|LOW|M01 동결|PENDING|
-|DEC-002|독립 조회·기준정보|없음|W001–059·127 중 별도 결정 외|C|공통 조회와 업무 DTO|MEDIUM|업무군 일괄|PENDING|
-|DEC-003|신원과 접근|M01·H01 전용 인증|W001–130|C|서비스별 권한과 사용자 검증|HIGH|신규 인증 분리|PENDING|
-|DEC-004|DB·호스트|M01·H01 공용 풀|신규 리스너·풀|C 기반|연결·권한 상한|HIGH|기존 풀 격리|PENDING|
-|DEC-005|중복 방지와 데이터 모델|없음|W125와 모든 변경|C 기반|결과 기록·버전·잠금|MEDIUM|영속 복구|PENDING|
-|DEC-006|주문·견적·결제 요청|없음|W069–088·126·128·130|C|업무별 원자 처리|MEDIUM|단일 작성자|PENDING|
-|DEC-007|정산·이체|없음|W089–116·129|C|미리보기와 확정 분리|MEDIUM|잠금 후 재검사|PENDING|
-|DEC-008|푸시·문자|없음|W060–068·124|C|발송 분리와 구 배치 확인|UNKNOWN|중복 소유 금지|PENDING|
-|DEC-009|수집·운영 SQL|없음|W117–123 및 X|C/X|DDL·점검 분리|UNKNOWN|운영자 관리|PENDING|
-|DEC-010|기준과 운영 전환|M01·H01|기존 2개 유지|변경 없음|main 재대조·복귀|HIGH|승인 후 단계 전환|PENDING|
+|DEC-001|공개 메뉴 계약|M01|W002·003·007·008·010·029|C, D 대안|web 판매 조건 분리|LOW|M01 동결|APPROVED|
+|DEC-002|독립 조회·기준정보|없음|W001–059·127 중 별도 결정 외|C|공통 조회와 업무 DTO|MEDIUM|업무군 일괄|APPROVED|
+|DEC-003|신원과 접근|M01·H01 전용 인증|W001–130|C|서비스별 권한과 사용자 검증|HIGH|신규 인증 분리|APPROVED|
+|DEC-004|DB·호스트|M01·H01 공용 풀|신규 리스너·풀|C 기반|연결·권한 상한|HIGH|기존 풀 격리|APPROVED|
+|DEC-005|중복 방지와 데이터 모델|없음|W125와 모든 변경|C 기반|결과 기록·버전·잠금|MEDIUM|영속 복구|APPROVED|
+|DEC-006|주문·견적·결제 요청|없음|W069–088·126·128·130|C|업무별 원자 처리|MEDIUM|단일 작성자|APPROVED|
+|DEC-007|정산·이체|없음|W089–116·129|C|미리보기와 확정 분리|MEDIUM|잠금 후 재검사|APPROVED|
+|DEC-008|푸시·문자|없음|W060–068·124|C|발송 분리와 구 배치 확인|UNKNOWN|중복 소유 금지|APPROVED|
+|DEC-009|수집·운영 SQL|없음|W117–123 및 X|C/X|DDL·점검 분리|UNKNOWN|운영자 관리|APPROVED|
+|DEC-010|기준과 운영 전환|M01·H01|기존 2개 유지|변경 없음|main 재대조·복귀|HIGH|승인 후 단계 전환|APPROVED|
 
 영향도는 잘못된 결정 시의 운영 위험입니다. [기능별 잔여 영향](dandorak_web-api-gap-analysis.md)과 단위가 다릅니다. W는 해당 표의 API ID, V와 M-은 [검증 계획](dandorak_web-api-verification-plan.md), CR은 [official 교차 검토](dandorak_official-compatibility-review-request.md)의 번호입니다. 여러 결정이 겹치면 모두 충족해야 합니다.
 

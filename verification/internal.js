@@ -1,0 +1,101 @@
+import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
+import { start, token, run, cleanEnv } from './sandbox.js';
+
+function expectStartupFailure(env) {
+  assert.throws(
+    () => run(process.execPath, ['src/internal/main.js'], { env: { ...cleanEnv, ...env }, timeout: 8000 }),
+    (err) => err.status === 1 && !err.signal
+  );
+}
+
+export async function isolation(fixture, temp, api, web, credentials) {
+  const { db, port } = fixture;
+  const secret = token();
+  const account = { service: 'web', token: token(), signingKey: token(), scopes: ['operation:read'] };
+  const key = token();
+  const path = '/v1/operations/' + key;
+  // This schema exists exclusively inside the disposable test container.
+  await db.query('CREATE DATABASE internal_fixture');
+  await db.query(`CREATE TABLE internal_fixture.tenapi_operation_receipts (
+    service_id VARBINARY(96), tenant_id VARBINARY(96), subject_id VARBINARY(96),
+    operation_key VARBINARY(128), status VARCHAR(16) NOT NULL,
+    PRIMARY KEY(service_id,tenant_id,subject_id,operation_key))`);
+  await db.execute(
+    "INSERT INTO internal_fixture.tenapi_operation_receipts VALUES ('web','tenant','owner',?,'COMMITTED')",
+    [key]
+  );
+  await db.query("CREATE USER 'observer'@'%' IDENTIFIED BY ?", [secret]);
+  await db.query("GRANT SELECT ON internal_fixture.tenapi_operation_receipts TO 'observer'@'%'");
+  const env = {
+    INTERNAL_DB_USER: 'observer',
+    INTERNAL_DB_PASSWORD: secret,
+    INTERNAL_DB_PUBLIC_KEY_FILE: temp + '/mysql.pub',
+    INTERNAL_POOL_LIMIT: '1',
+    INTERNAL_DB_PORT: String(port),
+    INTERNAL_DB_NAME: 'internal_fixture',
+    INTERNAL_CLIENTS: JSON.stringify([account])
+  };
+  const check = async () => {
+    const res = await fetch(api + '/health/db', {
+      headers: { authorization: 'Bearer ' + credentials.HEALTH_TOKEN },
+      signal: AbortSignal.timeout(5000)
+    });
+    assert.deepEqual(await res.json(), { ok: true });
+    const menu = await fetch(web + '/api/menu', { signal: AbortSignal.timeout(12000) });
+    assert.equal((await menu.json()).items.length, 7);
+  };
+  for (const path of ['/health/db', '/v1/menu/query']) {
+    const menu = path === '/v1/menu/query';
+    const response = await fetch(api + path, {
+      method: menu ? 'POST' : 'GET',
+      headers: { authorization: 'Bearer ' + account.token, 'content-type': 'application/json' },
+      body: menu ? JSON.stringify({ imageIds: [1] }) : undefined,
+      signal: AbortSignal.timeout(5000)
+    });
+    assert.equal(response.status, 401);
+    await response.arrayBuffer();
+  }
+  expectStartupFailure({});
+  expectStartupFailure({ ...env, INTERNAL_PORT: new URL(api).port });
+  await check();
+  for (let iteration = 0; iteration < 2; iteration++) {
+    const cleanup = new AsyncDisposableStack();
+    try {
+      const url = await start('.', process.execPath, ['src/internal/main.js'], env, cleanup, 'INTERNAL_PORT');
+      async function read(subject, credential) {
+        const stamp = String(Date.now()),
+          nonce = token();
+        const message = ['tenapi-internal', 'web', 'tenant', subject, 'GET', path, stamp, nonce].join('\n');
+        const signature = createHmac('sha256', Buffer.from(account.signingKey, 'hex'))
+          .update(message)
+          .digest('hex');
+        return fetch(url + path, {
+          headers: {
+            authorization: 'Bearer ' + credential,
+            'x-service': 'web',
+            'x-tenant': 'tenant',
+            'x-subject': subject,
+            'x-timestamp': stamp,
+            'x-nonce': nonce,
+            'x-signature': signature
+          },
+          signal: AbortSignal.timeout(5000)
+        });
+      }
+      for (const value of Object.values(credentials)) assert.equal((await read('owner', value)).status, 401);
+      assert.equal((await read('other', account.token)).status, 404);
+      const result = await read('owner', account.token);
+      assert.equal(result.status, 200);
+      assert.deepEqual(await result.json(), { data: { status: 'COMMITTED' } });
+      await check();
+    } finally {
+      await cleanup.disposeAsync();
+    }
+    await check();
+    const [rows] = await db.query(
+      "SELECT COUNT(*) AS total FROM information_schema.processlist WHERE user='observer'"
+    );
+    assert.equal(rows[0].total, 0);
+  }
+}

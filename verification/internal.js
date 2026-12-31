@@ -1,3 +1,7 @@
+import { signed } from './contracts/dandorak_web/cases.js';
+import { readFileSync } from 'node:fs';
+import { reads } from '../src/internal/routes.js';
+import { checkReads } from './contracts/dandorak_web/mysql.js';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { start, token, run, cleanEnv } from './sandbox.js';
@@ -9,10 +13,17 @@ function expectStartupFailure(env) {
   );
 }
 
-export async function isolation(fixture, temp, api, web, credentials) {
+export async function isolation(fixture, temp, api, web, credentials, report) {
   const { db, port } = fixture;
   const secret = token();
   const account = { service: 'web', token: token(), signingKey: token(), scopes: ['operation:read'] };
+  const webAccount = {
+    tenant: 'tenant',
+    service: 'web-fixture',
+    token: token(),
+    signingKey: token(),
+    scopes: reads.map((r) => r.scope)
+  };
   const key = token();
   const path = '/v1/operations/' + key;
   // This schema exists exclusively inside the disposable test container.
@@ -26,7 +37,12 @@ export async function isolation(fixture, temp, api, web, credentials) {
     [key]
   );
   await db.query("CREATE USER 'observer'@'%' IDENTIFIED BY ?", [secret]);
-  await db.query("GRANT SELECT ON internal_fixture.tenapi_operation_receipts TO 'observer'@'%'");
+  await db.query('USE internal_fixture');
+  await db.query('SET FOREIGN_KEY_CHECKS=0');
+  const seed = readFileSync(new URL('./contracts/dandorak_web/fixture.sql', import.meta.url), 'utf8');
+  for (const statement of seed.split(/;\s*\n/)) if (statement.trim()) await db.query(statement);
+  await db.query('SET FOREIGN_KEY_CHECKS=1');
+  await db.query("GRANT SELECT ON internal_fixture.* TO 'observer'@'%'");
   const env = {
     INTERNAL_DB_USER: 'observer',
     INTERNAL_DB_PASSWORD: secret,
@@ -34,7 +50,7 @@ export async function isolation(fixture, temp, api, web, credentials) {
     INTERNAL_POOL_LIMIT: '1',
     INTERNAL_DB_PORT: String(port),
     INTERNAL_DB_NAME: 'internal_fixture',
-    INTERNAL_CLIENTS: JSON.stringify([account])
+    INTERNAL_CLIENTS: JSON.stringify([account, webAccount])
   };
   const check = async () => {
     const res = await fetch(api + '/health/db', {
@@ -63,6 +79,20 @@ export async function isolation(fixture, temp, api, web, credentials) {
     const cleanup = new AsyncDisposableStack();
     try {
       const url = await start('.', process.execPath, ['src/internal/main.js'], env, cleanup, 'INTERNAL_PORT');
+      if (iteration === 0) {
+        await checkReads(url, webAccount, check, report);
+        await db.query('DELETE FROM internal_fixture.dandorak_item WHERE id=91');
+        const price = signed(
+          webAccount,
+          reads.find((r) => r.id === 'W130'),
+          {}
+        );
+        const unavailable = await fetch(url + price.url, price.init);
+        assert.equal(unavailable.status, 503);
+        await unavailable.json();
+        await check();
+        report.phase = 'isolation';
+      }
       async function read(subject, credential) {
         const stamp = String(Date.now()),
           nonce = token();

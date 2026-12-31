@@ -1,3 +1,4 @@
+import { reader } from './reads.js';
 import { readFileSync } from 'node:fs';
 import mysql from 'mysql2/promise';
 import { createInternal, lookupOperation } from './operations.js';
@@ -29,7 +30,7 @@ function start() {
     connectTimeout: 3000,
     charset: 'utf8mb4'
   });
-  const server = createInternal(clients, lookupOperation(pool));
+  const server = createInternal(clients, lookupOperation(pool), reader(pool));
   server.once('error', () => {
     console.error('Internal listener unavailable');
     process.exitCode = 1;

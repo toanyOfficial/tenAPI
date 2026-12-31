@@ -1,4 +1,6 @@
-import { createHmac, timingSafeEqual, randomUUID } from 'node:crypto';
+import { reads } from './routes.js';
+import { validate, InputError, requireValue } from './input.js';
+import { createHash, createHmac, timingSafeEqual, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 
 // W125 is deliberately read-only. Never return stored request/response bodies.
@@ -9,7 +11,7 @@ export const routes = [
 const identifier = /^[A-Za-z0-9_-]{1,96}$/;
 const validKey = (value) => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
 
-function authenticate(services, seen, req, now) {
+function authenticate(services, seen, req, now, body, route) {
   const one = (name) => (req.headersDistinct[name]?.length === 1 ? req.headers[name] : '');
   const service = one('x-service');
   const client = services.get(service);
@@ -27,9 +29,10 @@ function authenticate(services, seen, req, now) {
     !validKey(signature)
   )
     return;
-  const message = ['tenapi-internal', service, tenant, subject, req.method, req.url, timestamp, nonce].join(
-    '\n'
-  );
+  const parts = ['tenapi-internal', service, tenant, subject, req.method, req.url, timestamp, nonce];
+  if (route.role) parts.push(one('x-role'));
+  if (req.method === 'POST') parts.push(createHash('sha256').update(body).digest('hex'));
+  const message = parts.join('\n');
   const expected = createHmac('sha256', Buffer.from(client.signingKey, 'hex')).update(message).digest();
   if (!timingSafeEqual(expected, Buffer.from(signature, 'hex'))) return;
   const key = service + ':' + nonce;
@@ -39,20 +42,25 @@ function authenticate(services, seen, req, now) {
   }
   if (seen.has(key) || seen.size >= 10000) return;
   seen.set(key, now + 60000);
-  return { service, tenant, subject, scopes: client.scopes };
+  return { role: one('x-role'), service, tenant, subject, scopes: client.scopes };
 }
 
-export function createInternal(clients, lookup) {
+export function createInternal(clients, lookup, read) {
   const services = new Map();
   const secrets = new Set();
   if (!Array.isArray(clients) || !clients.length) throw Error('Missing internal clients');
-  for (const { service, token, signingKey, scopes } of clients) {
+  let boundTenant;
+  for (const { service, token, signingKey, scopes, tenant } of clients) {
     if (
       typeof service !== 'string' ||
       !identifier.test(service) ||
       services.has(service) ||
       !Array.isArray(scopes) ||
-      !scopes.every((s) => routes.some((r) => r.scope === s))
+      !scopes.every(
+        (s) =>
+          [...routes, ...reads].some((r) => r.scope === s) ||
+          ['order:all', 'regular:all', 'regular:manager'].includes(s)
+      )
     ) {
       throw Error('Invalid internal client');
     }
@@ -60,33 +68,78 @@ export function createInternal(clients, lookup) {
       if (!validKey(value) || secrets.has(value)) throw Error('Invalid internal secret');
       secrets.add(value);
     }
-    services.set(service, { token, signingKey, scopes });
+    if (scopes.some((scope) => scope !== 'operation:read')) {
+      if (typeof tenant !== 'string' || !identifier.test(tenant) || (boundTenant && tenant !== boundTenant))
+        throw Error('Invalid tenant');
+      boundTenant = tenant;
+    }
+    services.set(service, { token, signingKey, scopes, tenant });
   }
   const seen = new Map();
   return createServer({ headersTimeout: 5000, requestTimeout: 8000 }, async (req, res) => {
     const requestId = randomUUID();
     function send(status, body) {
+      const json = JSON.stringify(body);
       res.writeHead(status, {
         'Content-Type': 'application/json; charset=utf-8',
         'Cache-Control': 'no-store'
       });
-      res.end(JSON.stringify(body));
+      res.end(json);
     }
     const fail = (status, code) => send(status, { error: { code, message: code, requestId } });
-    const route = routes.find((r) => req.method === r.method && r.path.test(req.url));
+    const [path, search] = req.url.split('?');
+    const route =
+      routes.find((r) => req.method === r.method && r.path.test(req.url)) ||
+      (read && reads.find((r) => req.method === r.method && r.path.test(path)));
     if (!route) return fail(404, 'NOT_FOUND');
-    if (req.headers['transfer-encoding'] || Number(req.headers['content-length'] || 0) !== 0) {
+    const post = req.method === 'POST';
+    const length = Number(req.headers['content-length'] || 0);
+    if (
+      req.headers['transfer-encoding'] ||
+      length > (post ? 32768 : 0) ||
+      req.url.split('?').length > 2 ||
+      (post && search !== undefined)
+    )
       return fail(400, 'INVALID_REQUEST');
-    }
-    const actor = authenticate(services, seen, req, Date.now());
-    if (!actor) return fail(401, 'UNAUTHORIZED');
-    if (!actor.scopes.includes(route.scope)) return fail(403, 'FORBIDDEN');
     try {
+      let body;
+      if (post) {
+        requireValue(req.headers['content-type']?.split(';')[0] === 'application/json');
+        const chunks = [];
+        for await (const chunk of req) chunks.push(chunk);
+        body = Buffer.concat(chunks);
+      }
+      const actor = authenticate(services, seen, req, Date.now(), body, route);
+      if (!actor) return fail(401, 'UNAUTHORIZED');
+      if (!actor.scopes.includes(route.scope)) return fail(403, 'FORBIDDEN');
+      if (route.id !== 'W125') {
+        requireValue(actor.role === route.role && actor.tenant === services.get(actor.service).tenant, 403);
+        const params = new URLSearchParams(search);
+        requireValue(new Set(params.keys()).size === params.size);
+        let raw = Object.fromEntries(params);
+        if (post) {
+          try {
+            raw = JSON.parse(new TextDecoder('utf8', { fatal: true }).decode(body));
+          } catch {
+            throw new InputError();
+          }
+        }
+        const input = validate(route, actor, route.path.exec(path)[1], raw);
+        const data = await read(route, actor, input);
+        if (data == null && ['W015', 'W017', 'W033', 'W034'].includes(route.id))
+          return fail(404, 'NOT_FOUND');
+        return send(200, { data });
+      }
       const row = await lookup(actor, route.path.exec(req.url)[1]);
       if (!row) return fail(404, 'NOT_FOUND');
       if (!['PENDING', 'COMMITTED', 'FAILED'].includes(row.status)) return fail(500, 'INVALID_STATE');
       send(200, { data: { status: row.status } });
-    } catch {
+    } catch (error) {
+      if (error instanceof InputError)
+        return fail(
+          error.status,
+          { 400: 'INVALID_REQUEST', 403: 'FORBIDDEN', 404: 'NOT_FOUND', 429: 'BUSY' }[error.status]
+        );
       fail(503, 'DB_UNAVAILABLE');
     }
   });

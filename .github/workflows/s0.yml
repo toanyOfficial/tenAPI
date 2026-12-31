@@ -1,4 +1,4 @@
-name: S0 contracts
+name: S0 and S1 contracts
 on:
   pull_request:
   workflow_dispatch:
@@ -20,6 +20,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - run: npm ci --ignore-scripts && npm ci --prefix src/internal --ignore-scripts --legacy-peer-deps
       - run: npm run verify:contracts
   official:
     if: github.event_name == 'workflow_dispatch' && inputs.full && github.ref == 'refs/heads/main'
@@ -44,13 +45,13 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.5.0
-      - run: npm ci --ignore-scripts && npm ci --prefix verification --ignore-scripts
-      - run: npm run verify:s0
+      - run: npm ci --ignore-scripts && npm ci --prefix src/internal --ignore-scripts --legacy-peer-deps && npm ci --prefix verification --ignore-scripts
+      - run: npm run verify:s1
         env:
           OFFICIAL_REPO: .consumer
           CHROMIUM_BIN: /usr/bin/google-chrome
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: s0-results
+          name: s1-results
           path: verification/reports/

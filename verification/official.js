@@ -80,7 +80,7 @@ export async function verifyOfficial(report) {
       if (side === 'candidate') assert.equal(report.reference.screen, report.candidate.screen);
       if (side === 'candidate') {
         report.phase = 'isolation';
-        await isolation(fixture, temp, api, web, credentials);
+        await isolation(fixture, temp, api, web, credentials, report);
         report.internalRestarts = 2;
       }
     }

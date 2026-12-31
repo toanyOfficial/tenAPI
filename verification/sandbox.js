@@ -20,7 +20,7 @@ export const run = (cmd, args, options = {}) =>
     ...options
   }).trim();
 
-function archive(repo, rev, dir, files) {
+export function archive(repo, rev, dir, files) {
   mkdirSync(dir);
   const input = execFileSync('git', ['-C', repo, 'archive', rev, ...files], { maxBuffer: 8e6 });
   run('tar', ['xf', '-', '-C', dir], { input });

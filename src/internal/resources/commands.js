@@ -1,0 +1,76 @@
+import { createHash, randomUUID } from 'node:crypto';
+import { Problem, expect } from './input.js';
+const owner = 'service_id=? AND tenant_id=? AND subject_id=? AND operation_key=?';
+const table = 'tenapi_operation_receipts';
+
+function replay(row, digest) {
+  expect(row?.request_hash === digest, 'KEY_CONFLICT', 409);
+  if (row.status === 'PENDING') return { status: 202, data: { status: 'PENDING' } };
+  const saved = typeof row.outcome === 'string' ? JSON.parse(row.outcome) : row.outcome;
+  if (row.status === 'FAILED') throw new Problem(saved.status, saved.code);
+  expect(row.status === 'COMMITTED' && saved, 'UNKNOWN_RESULT', 503);
+  return saved;
+}
+function businessError(err) {
+  if (err instanceof Problem) return err;
+  if (err.code === 'ER_DUP_ENTRY') return new Problem(409, 'DUPLICATE');
+  if (['ER_ROW_IS_REFERENCED_2', 'ER_NO_REFERENCED_ROW_2'].includes(err.code))
+    return new Problem(409, 'REFERENCE_CONFLICT');
+  if (['ER_WARN_DATA_OUT_OF_RANGE', 'ER_DATA_TOO_LONG'].includes(err.code))
+    return new Problem(422, 'OUT_OF_RANGE');
+}
+// The first autocommit reserves the key. A lost response must never cause a second write.
+export async function command(pool, actor, key, op, input, work) {
+  expect(pool, 'WRITES_DISABLED', 503);
+  const ids = [actor.service, actor.tenant, actor.subject, key];
+  const digest = createHash('sha256')
+    .update(JSON.stringify([op, input]))
+    .digest('hex');
+  const claim = randomUUID();
+  const c = await pool.getConnection();
+  let reusable = false;
+  try {
+    await c.query("SET SESSION time_zone='+09:00',innodb_lock_wait_timeout=3");
+    try {
+      await c.execute(
+        `INSERT INTO ${table}(service_id,tenant_id,subject_id,operation_key,status,request_hash,claim_id,lease_until)
+ VALUES(?,?,?,?,'PENDING',?,?,UTC_TIMESTAMP()+INTERVAL 60 SECOND)`,
+        [...ids, digest, claim]
+      );
+    } catch (err) {
+      if (err.code !== 'ER_DUP_ENTRY') throw err;
+      const [[row]] = await c.execute(`SELECT request_hash,status,outcome FROM ${table} WHERE ${owner}`, ids);
+      reusable = true;
+      return replay(row, digest);
+    }
+    await c.beginTransaction();
+    const [[row]] = await c.execute(
+      `SELECT claim_id,status,lease_until>UTC_TIMESTAMP() active_claim FROM ${table} WHERE ${owner} FOR UPDATE`,
+      ids
+    );
+    expect(row?.claim_id === claim && row.status === 'PENDING' && row.active_claim, 'UNKNOWN_RESULT', 503);
+    await c.query('SAVEPOINT business');
+    let result, failure;
+    try {
+      result = { status: 200, data: await work(c) };
+    } catch (e) {
+      failure = businessError(e);
+      if (!failure) throw e;
+      await c.query('ROLLBACK TO SAVEPOINT business');
+      result = { status: failure.status, code: failure.code };
+    }
+    const [saved] = await c.execute(
+      `UPDATE ${table} SET status=?,outcome=?,lease_until=NULL WHERE ${owner} AND claim_id=? AND status='PENDING'`,
+      [failure ? 'FAILED' : 'COMMITTED', JSON.stringify(result), ...ids, claim]
+    );
+    expect(saved.affectedRows === 1, 'UNKNOWN_RESULT', 503);
+    await c.commit();
+    reusable = true;
+    if (failure) throw failure;
+    return result;
+  } finally {
+    // Never recycle a connection with an uncertain transaction. Unresolved claims require reconciliation.
+    if (reusable) c.release();
+    else c.destroy();
+  }
+}

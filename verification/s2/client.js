@@ -1,3 +1,4 @@
+import { legacyAudience } from '../../src/internal/push/legacy.js';
 import { marketingRoutes } from '../../src/internal/marketing/routes.js';
 import { financeRoutes } from '../../src/internal/finance/routes.js';
 import { orderRoutes } from '../../src/internal/orders/routes.js';
@@ -5,9 +6,14 @@ import { randomUUID, createHmac, createHash } from 'node:crypto';
 import { pushRoutes } from '../../src/internal/push/routes.js';
 import { resources } from '../../src/internal/resources/routes.js';
 export function request(account, n, raw = {}, id = 1, key = randomUUID(), subject = 'owner') {
-  const route = [...resources, ...pushRoutes, ...orderRoutes, ...financeRoutes, ...marketingRoutes].find(
-    (r) => r.id === 'W' + String(n).padStart(3, '0')
-  );
+  const route = [
+    legacyAudience,
+    ...resources,
+    ...pushRoutes,
+    ...orderRoutes,
+    ...financeRoutes,
+    ...marketingRoutes
+  ].find((r) => r.id === 'W' + String(n).padStart(3, '0'));
   const path = route.template.replace('{date}', '2026-11-01').replace('{id}', id);
   const hasBody = route.write || route.method === 'POST';
   const query = new URLSearchParams(raw);

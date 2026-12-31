@@ -1,3 +1,4 @@
+import { residual } from './s7/residual.js';
 import { randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { decide, writeReport } from './report.js';
@@ -14,6 +15,7 @@ const unit = async () =>
       'test/s1/*.test.js',
       'test/s2/*.test.js',
       'test/s3/*.test.js',
+      'test/s7/*.test.js',
       'test/s6/*.test.js',
       'test/s5/*.test.js',
       'test/s4/*.test.js'
@@ -25,6 +27,7 @@ const unit = async () =>
     }
   );
 const official = async (row) => {
+  row.pythonRequired = ['s7', 'all'].includes(mode);
   row.phase = 'prepare';
   const { verifyOfficial } = await import('./official.js');
   await verifyOfficial(row);
@@ -39,7 +42,9 @@ const suites = {
   s4: { unit, official },
   s5: { unit, official },
   s6: { unit, official },
-  all: { unit, official, web: null, mixedLoad: null, fieldReview: null }
+  s7: { unit, official },
+  residual: { residual },
+  all: { unit, official, residual, web: null, mixedLoad: null, fieldReview: null }
 };
 if (!Object.hasOwn(suites, mode)) throw Error('Unknown verification scope');
 const plan = suites[mode];
@@ -59,8 +64,8 @@ for (const [id, execute] of Object.entries(plan)) {
     continue;
   }
   try {
-    await execute(row);
-    row.status = 'PASS';
+    const status = await execute(row);
+    row.status = status ?? 'PASS';
   } catch (err) {
     const error = err.error ?? err;
     // Never serialize subprocess arguments, HTTP payloads, environment or SQL.

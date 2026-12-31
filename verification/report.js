@@ -45,7 +45,9 @@ export function writeReport(report) {
               r.s5.routes +
               ' S5 routes, ' +
               r.s6.routes +
-              ' S6 routes'
+              ' S6 routes, W124, ' +
+              r.s7.pythonCases +
+              ' Python cases'
             : r.status === 'PASS'
               ? 'executed'
               : '—')) +

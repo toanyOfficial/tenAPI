@@ -8,6 +8,10 @@ export async function selectOrders(connection, deliveryDate, testMode) {
       ORDER BY header.id DESC${limit}`,
     [deliveryDate]
   );
+  return withDetails(connection, headers);
+}
+
+export async function withDetails(connection, headers) {
   if (!headers.length) return [];
 
   const ids = headers.map(({ id }) => id);

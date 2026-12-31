@@ -1,3 +1,4 @@
+import { legacyAudience } from './push/legacy.js';
 import { marketingRoutes, checkMarketingScopes } from './marketing/routes.js';
 import { financeRoutes, checkFinanceScopes, extras } from './finance/routes.js';
 import { orderRoutes, checkOrderScopes, modifiers } from './orders/routes.js';
@@ -60,7 +61,8 @@ export function createInternal(
   handlePush,
   handleOrders,
   handleFinance,
-  handleMarketing
+  handleMarketing,
+  handleLegacy
 ) {
   const services = new Map();
   const secrets = new Set();
@@ -81,6 +83,7 @@ export function createInternal(
             ...pushRoutes,
             ...orderRoutes,
             ...financeRoutes,
+            legacyAudience,
             ...marketingRoutes
           ].some((r) => r.scope === s) ||
           [
@@ -95,6 +98,8 @@ export function createInternal(
     ) {
       throw Error('Invalid internal client');
     }
+    if (scopes.includes(legacyAudience.scope) && (!handleLegacy || scopes.length !== 1))
+      throw Error('Dedicated legacy SMS credentials required');
     checkScopes(scopes);
     checkOrderScopes(scopes);
     checkFinanceScopes(scopes);
@@ -138,6 +143,10 @@ export function createInternal(
     const [path, search] = req.url.split('?');
     const route =
       routes.find((r) => req.method === r.method && r.path.test(req.url)) ||
+      (handleLegacy &&
+        req.method === legacyAudience.method &&
+        legacyAudience.path.test(path) &&
+        legacyAudience) ||
       (handleMarketing && marketingRoutes.find((r) => req.method === r.method && r.path.test(path))) ||
       (handleFinance && financeRoutes.find((r) => req.method === r.method && r.path.test(path))) ||
       (handleOrders && orderRoutes.find((r) => req.method === r.method && r.path.test(path))) ||
@@ -185,21 +194,25 @@ export function createInternal(
           }
         }
         if (
+          route === legacyAudience ||
           marketingRoutes.includes(route) ||
           financeRoutes.includes(route) ||
           orderRoutes.includes(route) ||
           resources.includes(route) ||
           pushRoutes.includes(route)
         ) {
-          const handler = marketingRoutes.includes(route)
-            ? handleMarketing
-            : financeRoutes.includes(route)
-              ? handleFinance
-              : orderRoutes.includes(route)
-                ? handleOrders
-                : pushRoutes.includes(route)
-                  ? handlePush
-                  : handleResource;
+          const handler =
+            route === legacyAudience
+              ? handleLegacy
+              : marketingRoutes.includes(route)
+                ? handleMarketing
+                : financeRoutes.includes(route)
+                  ? handleFinance
+                  : orderRoutes.includes(route)
+                    ? handleOrders
+                    : pushRoutes.includes(route)
+                      ? handlePush
+                      : handleResource;
           const key = req.headers['idempotency-key'];
           const result = await handler(route, actor, path, raw, key);
           if (result.status === 202) res.setHeader('Location', '/v1/operations/' + key);

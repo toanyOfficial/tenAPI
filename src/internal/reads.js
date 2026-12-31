@@ -168,6 +168,13 @@ async function query(id, a, p) {
         offset: p.offset ?? 0
       });
     case 'W015':
+      if (a.scopes.includes('order:version')) {
+        const detail = await q.fetchOrderDetail(p.id);
+        const [[row]] = await db.execute(
+          sql`SELECT revision FROM tenapi_order_versions WHERE order_id=${p.id}`
+        );
+        return { ...detail, version: row?.revision ?? 0 };
+      }
       return q.fetchOrderDetail(p.id);
     case 'W016':
       return q.fetchOrderLookupList(p);

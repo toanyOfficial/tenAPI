@@ -1,6 +1,6 @@
 # web DB 접근과 tenAPI 간 차이
 
-**검토 범위**는 원명세 DB001–DB222와 web main에서 확인한 카드 자동 완료·매출·정기 정산 보완분이다. DB223·224는 이 설계에서 부여한 임시 ID다. 운영 배포본 일치와 현재 web main 전체 전환을 선언할 수 없다. [결정표](dandorak_web-api-approval-checklist.md) → [설계](dandorak_web-api-design-proposal.md) → [검증](dandorak_web-api-verification-plan.md) → [이행](dandorak_web-api-migration-plan.md) 순서로 검토한다.
+**검토 범위**는 원명세 DB001–DB222와 web main에서 확인한 결제·정산·주문 등 보완분이다. DB223–236는 이 설계에서 부여한 임시 ID다. 운영 배포본 일치와 현재 web main 전체 전환을 선언할 수 없다. [결정표](dandorak_web-api-approval-checklist.md) → [설계](dandorak_web-api-design-proposal.md) → [검증](dandorak_web-api-verification-plan.md) → [이행](dandorak_web-api-migration-plan.md) 순서로 검토한다.
 
 ## 고정 근거
 
@@ -31,7 +31,7 @@
 
 ## main 보완분과 적용 우선순위
 
-아래 3개 업무는 web **main e8514ac**을 기대 동작으로 사용한다. 기존 241개 사례는 이전 기준을 재현하는 용도다. 같은 ID의 이전 SQL과 다른 금액이 나올 때는 V25–27을 우선하며 차이를 남긴다. DB223·224는 원본 verification/catalog.json과 baseline.json에 아직 없다.
+아래 3개 업무는 web **main e8514ac**을 기대 동작으로 사용한다. 기존 241개 사례는 이전 기준을 재현하는 용도다. 같은 ID의 이전 SQL과 다른 금액이 나올 때는 V25–27을 우선하며 차이를 남긴다. DB223–236은 원본 verification/catalog.json과 baseline.json에 아직 없다.
 
 |기능|변경과 근거|설계 연결|
 |---|---|---|
@@ -41,11 +41,17 @@
 
 명세의 직접 테이블과 기준 사례 열은 과거 자료다. main의 DB097·098·099·101은 주문 헤더·상세와 품목만 사용하고 DB100·102만 배치와 분류를 추가한다. DB189·224의 품목 조인은 INNER, 일반 매출의 품목 조인은 LEFT다. 이 차이를 공통화로 없애지 않는다.
 
+## 교차 검토 후 추가 대조
+
+원명세 부모 32f8cb6에서 e8514ac까지 바뀐 web 실행 파일의 Drizzle·SQL·동적 import·트랜잭션 진입점과 주문·견적·요금·세금 관련 호출자를 재대조했다. 이번 목록은 원명세와 추가 확인된 경계의 합집합이다. 원본에 없는 진단과 하위 조회는 상위 W의 내부 책임으로 표시했다. 삭제된 구현의 잔존 여부, 외부 실행기와 카카오 전용 처리까지 확정한 운영 실사 수치로 사용하지 않는다.
+
+**현재 검토 범위** 222 + 14 = 236개 중 C 224, X 12, A/B/D 0. 기존 2개와 신규 W001–130을 합쳐 132개다. 1차 보완 이후 DB225–236을 추가해 별도 경로 4개와 기존 경계 내 처리 8개로 정리했다. DB233은 W006의 공동 대표이며, DB228–230은 W130 한 경계에 묶었다. 원명세의 직접 테이블·사례는 과거 근거이고 W 연결은 최신 제안이다. [설계 8절](dandorak_web-api-design-proposal.md) 및 V28에서 동작을 추적한다.
+
 ## 집계와 해석
 
 - **원명세만** 실행 215 + 관리 SQL 7 = 222. A 그대로 0, B 추가 호환 0, C 신규 업무 경계에 연결 210, D 기존 변경 필수 0, X 이관 제외 12. X는 분류 밖 사유이며 222개 모두 아래에 한 번씩 기록한다. D 위험 대안인 M01 완화는 채택하지 않는다. H01 ping은 DB035 풀, DB001 설정, DB214 지표 검증을 대신할 수 없다.
 - W001–124의 직접 대표 ID는 159종, 배정 160회다. DB178만 두 공개 범위에 각각 배정했다. 24개 복합 경계에서 160−124=36개의 별도 작업 호출 후보가 합쳐진다. 이는 의미가 완전히 같은 함수 36쌍이라는 뜻이 아니다. 나머지 51개는 내부 단계·실행기다. 50개 ID가 둘 이상 W에 연결되며 한 번만 센다. 공통 W125는 신규 결과 확인 1개다. 원명세만 계산하면 2+222=224에서 제외 12, 내부화 51, 통합 36, 권한 분리 +1, 결과 조회 +1로 **127**이다.
-- **보완 범위** 222 + 신규 DB223·224 = 224개, C 212개와 X 12개다. 기존 7개 ID의 정책 보완은 재집계하지 않는다. 직접 대표 161종·162회, 복합 25개, 통합 37개다. 2+224−12−51−37+1+1 = **128개**(기존 2, 신규 126). 전체 main 확정치가 아니다.
+- **1차 보완 이력(7c652c6)** 222 + 신규 DB223·224 = 224개, C 212개와 X 12개다. 기존 7개 ID의 정책 보완은 재집계하지 않는다. 직접 대표 161종·162회, 복합 25개, 통합 37개다. 2+224−12−51−37+1+1 = **128개**(기존 2, 신규 126). 전체 main 확정치가 아니다.
 - 기존 경로는 모든 행에서 직접 대응 없음. M01 표시는 비교 후보뿐이다. C 사유는 기존 두 경로에 해당 업무·권한이 없기 때문이다. 원본 DB 링크에서 입력·반환·호출자 E와 SQL을 확인한다. 아래 W 사전과 DB 표를 W로 결합하면 Method, 요청·응답 변화, 통합 ID, 승인 단위가 결정된다. 하위 로직은 서버 내부 호출이며 별도 네트워크 호출이 아니다. 소유 트랜잭션은 ★, 직접 테이블만 표기하고 하위 테이블은 W 전체 집합에서 합친다.
 - 모든 행은 승인 필요. DEC-001 등 주결정 외 공통 DEC-003–005·010도 적용한다. 난이도 상은 트랜잭션·복수 경계·고위험 처리, 나머지는 중으로 잡았다. 위험은 원본 검증표를 보존한다. official 영향은 격리 후 공유 DB 기준이며 대량 집계·선점·주문 쓰기·정산·수집은 MEDIUM, 나머지 제한 질의는 LOW. SQL·백필의 실제 실행은 UNKNOWN, DB035의 웹 풀 정리만은 official이 참조하지 않아 NONE이다. 공통 설정 실패 자체는 별도 HIGH 시나리오다.
 
@@ -60,7 +66,7 @@
 |W003|S1 customer|`GET /v1/catalog/products`|고객범위|분류별items·seq·가격범위|34|34|DEC-001|
 |W004|S1 customer|`GET /v1/delivery/policies`|지역|최소액·배송정책|29|29|DEC-002|
 |W005|S1 customer|`GET /v1/surveys/questions`|활성조건|문항순서|32|32|DEC-002|
-|W006|S1 analysis|`GET /v1/catalog/analysis`|분석권한|분류·품목·배송비후보|65,66|65, 66|DEC-003|
+|W006|S1 analysis|`GET /v1/catalog/analysis`|분석권한|분류·품목·배송비후보|65,66,233|65, 66, 83, 84, 85, 86, 233|DEC-003|
 |W007|S1 staff|`GET /v1/catalog/categories`|거래처|허용분류|85|83, 84, 85|DEC-001|
 |W008|S1 staff|`GET /v1/catalog/keymap`|거래처·분류|허용키맵|86|84, 86|DEC-001|
 |W009|S1 staff|`GET /v1/orders/checklist`|업무 범위|체크항목|87|87|DEC-002|
@@ -132,8 +138,8 @@
 |W075|S4 finance|`PATCH /v1/orders/{id}/office-payment`|표시값|반영여부|103|103|DEC-006|
 |W076|S4 staff|`POST /v1/orders/{id}/prints`|출력조건|처리결과|107|107|DEC-006|
 |W077|S4 staff|`PUT /v1/orders/{id}/cancellation`|목표취소여부·기대상태|최종상태|108,109|70, 71, 72, 108, 109|DEC-006|
-|W078|S4 order|`POST /v1/orders`|품목·수량·수령·결제|주문식별자|112|70, 71, 72, 74, 75, 81, 82, 112|DEC-006|
-|W079|S4 order|`PATCH /v1/orders/{id}`|버전·전체명세·결제|수정결과|113|70, 71, 72, 74, 75, 81, 113|DEC-006|
+|W078|S4 order|`POST /v1/orders`|품목·수량·수령·결제|주문식별자|112|29, 70, 71, 72, 74, 75, 81, 82, 83, 84, 85, 86, 112, 228, 230, 231, 234, 235, 236|DEC-006|
+|W079|S4 order|`PATCH /v1/orders/{id}`|버전·전체명세·결제|수정결과|113|70, 71, 72, 74, 75, 81, 113, 230, 231, 232, 235, 236|DEC-006|
 |W080|S4 regular|`POST /v1/regular/orders`|거래처·일정·명세|정기주문키|187|70, 71, 72, 75, 181, 187|DEC-006|
 |W081|S4 staff|`POST /v1/orders/{id}/quotes`|주문·분할조건|신규견적|162|161, 162|DEC-006|
 |W082|S4 staff|`PUT /v1/quotes/{id}`|헤더·할인·전체행|교체결과|163|163|DEC-006|
@@ -181,6 +187,10 @@
 |W124|S7 sms|`POST /v1/messages/legacy-audiences`|저장일|구배치헤더·상세|222|222|DEC-008|
 |W125|S0 internal|`GET /v1/operations/{key}`|원요청 주체·키|처리 상태·최소 결과|공통|변경 명령 공통|DEC-005|
 |W126|S4 payment-batch|`POST /v1/payment-requests/onsite-completions`|예약 실행 키, 전날은 서버 산출|task·updated·errors|223|223|DEC-006|
+|W127|S1 customer|`GET /v1/me/orders/same-day`|본인·KST 날짜|당일 유효 주문 전건|225|225|DEC-003|
+|W128|S4 admin|`DELETE /v1/quotes/{id}`|관리자·견적 ID|삭제 여부|226|226|DEC-006|
+|W129|S5 tax-export|`POST /v1/tax-invoices/sources`|허가된 주문 ID 집합|미발행 요청·견적 합계·발행처 정보|227|227|DEC-007|
+|W130|S1 order|`POST /v1/service-charges/preview`|품목·수량·수령 방식·수거|단가 및 예상 비용|228,229,230|228, 229, 230|DEC-006|
 
 ## 전체 기능 대조
 
@@ -214,7 +224,7 @@
 |[DB026](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/docs/dandorak_web-db-access.md#db026)|[장부 변경 알림 자료](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/lib/business-push.ts)|dandorak_ledger|C 업무 통합|W064|LOW|중/중|183|
 |[DB027](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/docs/dandorak_web-db-access.md#db027)|[견적 변경 알림 자료](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/lib/business-push.ts)|dandorak_quote_header|C 업무 통합|W064|LOW|중/중|184|
 |[DB028](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/docs/dandorak_web-db-access.md#db028)|[비교견적 항목 배치](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/lib/comparative-quote-renderer.ts)|dandorak_item_position, dandorak_category|C 독립 계약|W035|LOW|중/중|200|
-|[DB029](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/docs/dandorak_web-db-access.md#db029)|[지역별 배송 정책](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/lib/customer-district-policy.ts)|district_master|C 독립 계약|W004, W069|MEDIUM|상/중|62, 68, 69, 70, 71|
+|[DB029](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/docs/dandorak_web-db-access.md#db029)|[지역별 배송 정책](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/lib/customer-district-policy.ts)|district_master|C 독립 계약|W004, W069, W078|MEDIUM|상/중|62, 68, 69, 70, 71|
 |[DB030](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/docs/dandorak_web-db-access.md#db030)|[고객용 상품 메뉴](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/lib/customer-goods-menu.ts)|dandorak_item|C 별도 투영(M01)|W002|LOW|중/중|63|
 |[DB031](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/docs/dandorak_web-db-access.md#db031)|[포함 품목 집합](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/lib/customer-goods-menu.ts)|dandorak_item|C 별도 투영(M01)|W002|LOW|중/중|64|
 |[DB032](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/docs/dandorak_web-db-access.md#db032)|[마케팅 설문 문항](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/lib/customer-marketing-survey.ts)|marketing_master|C 독립 계약|W005|LOW|중/중|65|
@@ -268,10 +278,10 @@
 |[DB080](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/docs/dandorak_web-db-access.md#db080)|[고객 최근 주문](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/lib/order-queries.ts)|dandorak_order_header, dandorak_order_detail, dandorak_item, dandorak_sender|C 독립 계약|W014|LOW|중/중|97|
 |[DB081](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/docs/dandorak_web-db-access.md#db081)|[현행 상품 스냅샷](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/lib/order-queries.ts)|dandorak_item|C 내부화|W078, W079|MEDIUM|상/중|128, 129, 231, 236|
 |[DB082](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/docs/dandorak_web-db-access.md#db082)|[주문 기반 견적 생성](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/lib/order-queries.ts)|dandorak_quote_header, dandorak_quote_detail|C 내부화|W078|MEDIUM|상/상|128, 231, 236|
-|[DB083](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/docs/dandorak_web-db-access.md#db083)|[분류 목록](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/lib/order-queries.ts)|dandorak_category|C 내부화|W007|LOW|중/중|98|
-|[DB084](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/docs/dandorak_web-db-access.md#db084)|[거래처 메뉴 권한](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/lib/order-queries.ts)|dandorak_client|C 내부화|W007, W008|LOW|상/중|99, 100|
-|[DB085](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/docs/dandorak_web-db-access.md#db085)|[허용 분류](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/lib/order-queries.ts)|dandorak_category, dandorak_item_client, dandorak_item, dandorak_item_position|C 별도 투영(M01)|W007|LOW|중/중|99|
-|[DB086](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/docs/dandorak_web-db-access.md#db086)|[키맵 상품](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/lib/order-queries.ts)|dandorak_item_client, dandorak_item, dandorak_item_position, dandorak_category|C 별도 투영(M01)|W008|LOW|중/중|100|
+|[DB083](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/docs/dandorak_web-db-access.md#db083)|[분류 목록](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/lib/order-queries.ts)|dandorak_category|C 내부화|W006, W007, W078|MEDIUM|중/중|98|
+|[DB084](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/docs/dandorak_web-db-access.md#db084)|[거래처 메뉴 권한](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/lib/order-queries.ts)|dandorak_client|C 내부화|W006, W007, W008, W078|MEDIUM|상/중|99, 100|
+|[DB085](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/docs/dandorak_web-db-access.md#db085)|[허용 분류](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/lib/order-queries.ts)|dandorak_category, dandorak_item_client, dandorak_item, dandorak_item_position|C 별도 투영(M01)|W006, W007, W078|MEDIUM|중/중|99|
+|[DB086](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/docs/dandorak_web-db-access.md#db086)|[키맵 상품](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/lib/order-queries.ts)|dandorak_item_client, dandorak_item, dandorak_item_position, dandorak_category|C 별도 투영(M01)|W006, W008, W078|MEDIUM|중/중|100|
 |[DB087](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/docs/dandorak_web-db-access.md#db087)|[체크리스트](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/lib/order-queries.ts)|dandorak_checklist|C 독립 계약|W009|LOW|중/중|101|
 |[DB088](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/docs/dandorak_web-db-access.md#db088)|[발송자 목록](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/lib/order-queries.ts)|dandorak_sender|C 독립 계약|W011|LOW|중/중|102|
 |[DB089](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/docs/dandorak_web-db-access.md#db089)|[배송 현황](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/lib/order-queries.ts)|dandorak_order_header, dandorak_checklist|C 독립 계약|W019|MEDIUM|중/중|103|
@@ -410,5 +420,17 @@
 |[DB222](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/docs/dandorak_web-db-access.md#db222)|[Python 문자 발송 대상](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/docs/send_mass_messages.py)|dandorak_order_header, dandorak_order_detail, dandorak_item, dandorak_item_position, dandorak_category|C 독립 계약|W124|MEDIUM|상/상|224|
 |[DB223](https://github.com/toanyOfficial/dandorak_web/blob/e8514ac690669735aac873118148dc70fcc13a8f/lib/scheduled-push-service.mjs)|현장 카드 자동 완료|order_payment_request, dandorak_order_header|C 결제 배치 전용|W126|MEDIUM|상/상|V25 신규|
 |[DB224](https://github.com/toanyOfficial/dandorak_web/blob/e8514ac690669735aac873118148dc70fcc13a8f/lib/regular-order-queries.ts)|정기 품목별 정산|dandorak_order_header, dandorak_order_detail, dandorak_item|C 업무 통합|W031|MEDIUM|중/상|V27 신규|
+|[DB225](https://github.com/toanyOfficial/dandorak_web/blob/e8514ac690669735aac873118148dc70fcc13a8f/lib/customer-duplicate-order-query.ts)|본인 중복 주문 경고|dandorak_order_header, dandorak_order_detail, dandorak_item|C 업무 경계|W127|LOW|상/상|V28 신규|
+|[DB226](https://github.com/toanyOfficial/dandorak_web/blob/e8514ac690669735aac873118148dc70fcc13a8f/lib/quote-queries.ts)|견적 삭제★|dandorak_quote_header, dandorak_quote_detail|C 업무 경계|W128|MEDIUM|상/상|V28 신규|
+|[DB227](https://github.com/toanyOfficial/dandorak_web/blob/e8514ac690669735aac873118148dc70fcc13a8f/lib/tax-invoice-export-queries.ts)|미발행 세금계산서 자료|dandorak_order_header, dandorak_quote_header, dandorak_client, order_payment_request|C 업무 경계|W129|MEDIUM|상/상|V28 신규|
+|[DB228](https://github.com/toanyOfficial/dandorak_web/blob/e8514ac690669735aac873118148dc70fcc13a8f/lib/order-service-price-query.ts)|배송·수거 단가|dandorak_item|C 업무 경계|W078, W130|MEDIUM|상/상|V28 신규|
+|[DB229](https://github.com/toanyOfficial/dandorak_web/blob/e8514ac690669735aac873118148dc70fcc13a8f/app/api/order-service-prices/route.ts)|수거 대상 품목 유형 일괄 판정|dandorak_item|C 업무 경계|W130|LOW|상/상|V28 신규|
+|[DB230](https://github.com/toanyOfficial/dandorak_web/blob/e8514ac690669735aac873118148dc70fcc13a8f/lib/registered-client-charges.ts)|주문 연락처 기준 거래처 요금|dandorak_client|C 업무 경계|W078, W079, W130|MEDIUM|상/상|V28 신규|
+|[DB231](https://github.com/toanyOfficial/dandorak_web/blob/e8514ac690669735aac873118148dc70fcc13a8f/lib/admin-order-service-charges.ts)|관리 주문 요금 검증|dandorak_item, dandorak_order_header, dandorak_order_detail|C 내부화|W078, W079|MEDIUM|상/상|V28 신규|
+|[DB232](https://github.com/toanyOfficial/dandorak_web/blob/e8514ac690669735aac873118148dc70fcc13a8f/lib/registered-order-edit-lines.ts)|등록 거래처 편집 단가|dandorak_item|C 내부화|W079|MEDIUM|상/상|V28 신규|
+|[DB233](https://github.com/toanyOfficial/dandorak_web/blob/e8514ac690669735aac873118148dc70fcc13a8f/lib/order-analysis/catalog-data.ts)|현행 메뉴와 거래처 별칭|dandorak_item, dandorak_item_position, dandorak_category, dandorak_item_client|C 내부화|W006|MEDIUM|상/상|V28 신규|
+|[DB234](https://github.com/toanyOfficial/dandorak_web/blob/e8514ac690669735aac873118148dc70fcc13a8f/lib/order-availability-sync.ts)|읽기 전용 가용성|order_availability, dandorak_order_header, dandorak_order_detail|C 내부화|W078|MEDIUM|상/상|V28 신규|
+|[DB235](https://github.com/toanyOfficial/dandorak_web/blob/e8514ac690669735aac873118148dc70fcc13a8f/lib/order-queries.ts)|저장 직후 요금 진단|dandorak_order_detail|C 내부화|W078, W079|MEDIUM|상/상|V28 신규|
+|[DB236](https://github.com/toanyOfficial/dandorak_web/blob/e8514ac690669735aac873118148dc70fcc13a8f/lib/fee-trace-server.ts)|커밋 후 요금 진단|dandorak_order_detail|C 내부화|W078, W079|MEDIUM|상/상|V28 신규|
 
-¹ 긴 사례 목록은 baseline.json에서 ids에 해당 번호를 포함하는 행의 1부터 시작하는 위치다. 보완 범위의 영향도 합계는 NONE 1, LOW 111, MEDIUM 101, HIGH 0, UNKNOWN 11이다.
+¹ 긴 사례 목록은 baseline.json에서 ids에 해당 번호를 포함하는 행의 1부터 시작하는 위치다. 보완 범위의 영향도 합계는 NONE 1, LOW 109, MEDIUM 115, HIGH 0, UNKNOWN 11이다.

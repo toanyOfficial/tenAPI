@@ -1,6 +1,10 @@
-# dandorak_official Codex 교차 검토 요청
+# dandorak_official 교차 검토 결과와 요청 이력
 
-**요청** 아래 CR-01–08을 소비자 코드와 대조해 마지막 표에 회신해 주세요. 변경 작업이나 운영 호출은 필요 없습니다. tenAPI는 web의 조회·쓰기를 별도 루프백 프로세스로 추가하고 기존 프로세스, 포트, SQL, 계정과 토큰은 동결하는 안을 검토 중입니다. 공통 MySQL과 호스트의 자원 경쟁이 남습니다. 현재 설계 판단이며 동등성 시험 전입니다.
+**회신 수신 · CONDITIONALLY_COMPATIBLE**. 사용자가 전달한 소비자 보고서는 [7c652c6](https://github.com/toanyOfficial/tenAPI/commit/7c652c6d751e200c8448df1e9adcb06c734d8013) 설계를 검토했다. 이후 추가한 W127–130과 검증 계획은 tenAPI의 후속 조치다. 소비자가 수정본을 다시 승인했다는 뜻은 아니다. 세 저장소 main은 기존 고정 SHA와 일치했다.
+
+기존 official 코드·주소·토큰을 유지할 수 있다는 판단에 동의한다. 기존 서비스 재시작이 불필요하려면 배포 디렉터리와 의존성도 독립이어야 한다. CR-03·04는 초기 공급자 판단을 조건부로 조정한다. UI의 공개 정보와 응답 검사가 경로 동결만으로 보호되지 않기 때문이다. CR-05·07의 위험은 권한 오등록·기동 충돌 시 피해 규모를 반영한다. 아래 표에는 최초 공급자 판단과 실제 소비자 회신을 구분했다.
+
+**당초 요청** 아래 CR-01–08을 소비자 코드와 대조해 마지막 표에 회신해 주세요. 변경 작업이나 운영 호출은 필요 없습니다. tenAPI는 web의 조회·쓰기를 별도 루프백 프로세스로 추가하고 기존 프로세스, 포트, SQL, 계정과 토큰은 동결하는 안을 검토 중입니다. 공통 MySQL과 호스트의 자원 경쟁이 남습니다. 현재 설계 판단이며 동등성 시험 전입니다.
 
 - 소비자 [main 0c40d952fe37c852e26cca905b0e80c3f3c0e42a](https://github.com/toanyOfficial/dandorak_official/tree/0c40d952fe37c852e26cca905b0e80c3f3c0e42a) 기준 server.js, lib/menu.js, scripts/menu.test.mjs, docs/tenapi-db-access.md의 이관 전 기록 위쪽을 확인해 주세요. 하단 4e6a1e8의 M02·DB CLI·오류 상세는 과거 기록입니다.
 - 공급자 [main d887504b172b4a0ff9a4b36ee3b35b329ed6c00a](https://github.com/toanyOfficial/tenAPI/tree/d887504b172b4a0ff9a4b36ee3b35b329ed6c00a). 구현 src/api.js, src/menu.js, src/main.js. docs/dandorak_official.openapi.yaml은 OpenAPI 3.1.0, 계약 버전 1.1.0입니다.
@@ -64,14 +68,14 @@ COMPATIBLE은 코드 변경 없이 호환, CONDITIONALLY_COMPATIBLE은 조건부
 
 |ID|검토 및 추가 회귀|영향과 근거|tenAPI 판단|소비자 결과|근거·조건|
 |---|---|---|---|---|---|
-|CR-01|누락·빈값·반복·역전·가격 반올림, 미정의 키|NONE 입력 처리 동결|COMPATIBLE|미회신|—|
-|CR-02|중복·동률·무결과·음수·세 정렬 전체 배열|LOW SQL 유지, 동시 읽기 검증|CONDITIONALLY_COMPATIBLE|미회신|—|
-|CR-03|빈 이미지·이미지 없는 구성·공백·중복|NONE 신규 투영 분리|COMPATIBLE|미회신|—|
-|CR-04|A와 B 전체 키·타입·null·중복, 필터 불일치|NONE 변환 변경 없음|COMPATIBLE|미회신|—|
-|CR-05|모든 토큰 조합·리다이렉트·실패 은닉|LOW 별도 허용표 확인|CONDITIONALLY_COMPATIBLE|미회신|—|
-|CR-06|ping 실패·release·웹 상태 분리|MEDIUM DB 경합 가능|NEEDS_VERIFICATION|미회신|—|
-|CR-07|기존 설정만으로 기동·포트 충돌·복귀|HIGH 잘못된 바인딩 시 장애|CONDITIONALLY_COMPATIBLE|미회신|—|
-|CR-08|동일 fixture 양쪽 실서버 및 복합 부하|UNKNOWN 운영 여유 미측정|NEEDS_VERIFICATION|미회신|—|
+|CR-01|누락·빈값·반복·역전·가격 반올림, 미정의 키|NONE 입력 처리 동결|COMPATIBLE|COMPATIBLE|NONE · `server.js:14–75`, `lib/menu.js:48–64`, `src/menu.js:1–20`|
+|CR-02|중복·동률·무결과·음수·세 정렬 전체 배열|LOW SQL 유지, 동시 읽기 검증|CONDITIONALLY_COMPATIBLE|CONDITIONALLY_COMPATIBLE|MEDIUM · `src/menu.js:39–100`, `public/menu.js:275–325`|
+|CR-03|빈 이미지·이미지 없는 구성·공백·중복|NONE 신규 투영 분리|COMPATIBLE|CONDITIONALLY_COMPATIBLE|HIGH · `server.js:14–32`, `src/menu.js:22–55,82–98`, `public/menu.js:87–101`|
+|CR-04|A와 B 전체 키·타입·null·중복, 필터 불일치|NONE 변환 변경 없음|COMPATIBLE|CONDITIONALLY_COMPATIBLE|HIGH · `lib/menu.js:1–45`, `server.js:74–79`, OpenAPI L255–421|
+|CR-05|모든 토큰 조합·리다이렉트·실패 은닉|LOW 별도 허용표 확인|CONDITIONALLY_COMPATIBLE|CONDITIONALLY_COMPATIBLE|HIGH · `lib/menu.js:48–69`, `src/api.js:5–74`, `public/menu.js:355–367`|
+|CR-06|ping 실패·release·웹 상태 분리|MEDIUM DB 경합 가능|NEEDS_VERIFICATION|NEEDS_VERIFICATION|MEDIUM · `server.js:37–42`, `src/api.js:60–74`, `src/main.js:17–25`|
+|CR-07|기존 설정만으로 기동·포트 충돌·복귀|HIGH 잘못된 바인딩 시 장애|CONDITIONALLY_COMPATIBLE|CONDITIONALLY_COMPATIBLE|HIGH · `lib/menu.js:48–64`, `package.json:3–7`, `src/main.js:17–32`|
+|CR-08|동일 fixture 양쪽 실서버 및 복합 부하|UNKNOWN 운영 여유 미측정|NEEDS_VERIFICATION|NEEDS_VERIFICATION|UNKNOWN · `src/main.js:17–29`, `src/api.js:36,60–74`, `lib/menu.js:63`, 검증 계획 L39–44,64–68|
 
 기존 scripts/menu.test.mjs의 HTTP 대역은 유지하고 두 버전의 실제 tenAPI를 각각 같은 이미지·DB와 연결한 웹 서버로 비교해 주세요. 공급자나 소비자의 조건이 미해결이면 변경 승인과 분리해 보류합니다.
 
@@ -79,3 +83,34 @@ COMPATIBLE은 코드 변경 없이 호환, CONDITIONALLY_COMPATIBLE은 조건부
 ### 보완 검토 범위
 
 web main e8514ac에서 확인한 W023 주문 상세 매출과 W031 정기 정산은 CR-02·03의 M01 중복 배치 보존에 영향을 주면 안 됩니다. 매출에서만 중복 합산을 막습니다. W126은 전날 미완료 현장 카드 상태를 갱신하는 제한 배치입니다. CR-05에서 메뉴·점검 토큰의 접근 차단을, CR-08에서 배치와 장기 집계가 겹칠 때 메뉴·ping의 지연을 확인해 주세요. 신규 구현이 없으므로 동적 확인은 NEEDS_VERIFICATION으로 남겨 주세요.
+
+
+## 추가 발견과 판정
+
+|ID|소비자 판단|코드 대조와 조치|
+|---|---|---|
+|CR-09|CONDITIONALLY_COMPATIBLE · MEDIUM|server.js는 여러 확장자·앞자리 0을 허용하지만 public/menu.js 34–35는 숫자 ID.png를 요청한다. 기존 표시 실패와 신규 악화를 구분한다.|
+|CR-10|NEEDS_VERIFICATION · MEDIUM|package.json의 test는 Node, start는 썸네일 생성 시도 후 Bun이다. 실배포 Bun 버전과 시작 명령을 확인한다.|
+|CR-11|NEEDS_VERIFICATION · MEDIUM|public/menu.js 343 이하에서 최신 요청만 채택하는 처리가 보이지 않는다. 역전 가능성은 확인했지만 실제 발생 빈도는 미측정이다.|
+|CR-12|CONDITIONALLY_COMPATIBLE · MEDIUM|최초 분류 구성 이후 전체 해제는 서버 호출 없이 빈 화면을 만든다. M01의 빈 categories가 전체 조회인 것과 분리 검증한다.|
+
+[화면 코드](https://github.com/toanyOfficial/dandorak_official/blob/0c40d952fe37c852e26cca905b0e80c3f3c0e42a/public/menu.js) · [실행 명령](https://github.com/toanyOfficial/dandorak_official/blob/0c40d952fe37c852e26cca905b0e80c3f3c0e42a/package.json) · [검증 항목](dandorak_web-api-verification-plan.md)
+
+## 공급자 처리 기록
+
+12건 모두 설계에 채택한다. 001–010은 필수, 011은 핵심 화면 필수·전면 자동화 권장, 012는 권장이다. 채택은 검증 통과나 사용자 승인과 별개다.
+
+|요청|결정|판단 근거와 반영 위치|
+|---|---|---|
+|OFFICIAL-REQ-001|DEC-001·003·010|경로 외 동작도 계약이다. CR-01–06 전체를 V01–09 동결 기준으로 지정|
+|OFFICIAL-REQ-002|DEC-001·002|같은 배치가 서로 다른 개수를 낸다. OFF-RT-009–011 공동 자료 비교|
+|OFFICIAL-REQ-003|DEC-001·003|이미지 없는 구성 108이 안내에 필요하다. V05·OFF-M-06|
+|OFFICIAL-REQ-004|DEC-001·010|변환 중 추가 키가 사라진다. V06·09 스키마, M01, 최종 응답 독립 판정|
+|OFFICIAL-REQ-005|DEC-003·006·008|등록 누락이 곧 권한 우회다. V07·24 전체 실제 등록표 검사|
+|OFFICIAL-REQ-006|DEC-004·010|풀만 분리해도 배포 실패가 전파된다. S0·V23 독립 기동과 복귀|
+|OFFICIAL-REQ-007|DEC-010|실행 환경 차이로 중단 동작이 달라질 수 있다. OFF-RT-038|
+|OFFICIAL-REQ-008|DEC-002·004·006·008·010|월말과 익일 작업의 중첩을 V22에 반영|
+|OFFICIAL-REQ-009|DEC-004·010|소비자 중단이 SQL을 자동 취소하지 않는다. V23 세 구간 추적|
+|OFFICIAL-REQ-010|DEC-004·010|상한과 회복 수치 미확정. 후보 부하 시험 전 확정 필수, 미확정 시 차단|
+|OFFICIAL-REQ-011|DEC-001·010|JSON만으로 화면을 확인할 수 없다. OFF-M-01–11 별도 증빙|
+|OFFICIAL-REQ-012|DEC-010|기존 현상과 후보 악화를 분리한다. V06·22에 기준 재현 및 악화 판정 추가|

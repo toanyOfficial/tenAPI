@@ -1,4 +1,4 @@
-name: S0–S3 contracts
+name: S0–S4 contracts
 on:
   pull_request:
   workflow_dispatch:
@@ -46,12 +46,12 @@ jobs:
         with:
           bun-version: 1.5.0
       - run: npm ci --ignore-scripts && npm ci --prefix src/internal --ignore-scripts --legacy-peer-deps && npm ci --prefix verification --ignore-scripts
-      - run: npm run verify:s3
+      - run: npm run verify:s4
         env:
           OFFICIAL_REPO: .consumer
           CHROMIUM_BIN: /usr/bin/google-chrome
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: s3-results
+          name: s4-results
           path: verification/reports/

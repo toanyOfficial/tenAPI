@@ -1,3 +1,4 @@
+import { orderAccounts, exerciseOrders, seedOrders } from './s4/mysql.js';
 import { pushAccounts, exercisePush, seedPush } from './s3/mysql.js';
 import { reference } from './s2/compatibility.js';
 import { accounts } from './s2/client.js';
@@ -90,7 +91,39 @@ export async function isolation(fixture, temp, api, web, credentials, report) {
   await db.query("GRANT SELECT ON internal_fixture.* TO 'push'@'%'");
   for (const table of ['push_jobs', 'push_subscriptions', 'push_message_logs', 'tenapi_operation_receipts'])
     await db.query('GRANT INSERT,UPDATE ON internal_fixture.' + table + " TO 'push'@'%'");
+  report.phase = 'seed-s4';
+  const s4 = orderAccounts(token);
+  const versionClient = {
+    service: 'orderEdit',
+    tenant: 'tenant',
+    scopes: ['W015:read', 'order:version'],
+    token: token(),
+    signingKey: token()
+  };
+  s4.push(versionClient);
+  const ordersPassword = token();
+  await seedOrders(db);
+  await db.query("CREATE USER 'orders'@'%' IDENTIFIED BY ?", [ordersPassword]);
+  await db.query("GRANT SELECT ON internal_fixture.* TO 'orders'@'%'");
+  for (const table of [
+    'tenapi_order_gate',
+    'tenapi_order_versions',
+    'tenapi_order_events',
+    'tenapi_operation_receipts',
+    'marketing_result',
+    'order_availability',
+    'dandorak_order_header',
+    'dandorak_order_detail',
+    'dandorak_quote_header',
+    'dandorak_quote_detail',
+    'order_payment_request'
+  ])
+    await db.query('GRANT INSERT,UPDATE,DELETE ON internal_fixture.' + table + " TO 'orders'@'%'");
   const candidate = {
+    INTERNAL_ORDERS_ENABLED: 'true',
+    INTERNAL_ORDERS_DB_USER: 'orders',
+    INTERNAL_ORDERS_DB_PASSWORD: ordersPassword,
+    INTERNAL_ORDERS_POOL_LIMIT: '4',
     INTERNAL_PUSH_ENABLED: 'true',
     INTERNAL_PUSH_DB_USER: 'push',
     INTERNAL_PUSH_DB_PASSWORD: pushPassword,
@@ -100,7 +133,7 @@ export async function isolation(fixture, temp, api, web, credentials, report) {
     INTERNAL_WRITE_POOL_LIMIT: '3',
     INTERNAL_WRITE_DB_USER: 'writer',
     INTERNAL_WRITE_DB_PASSWORD: writerPassword,
-    INTERNAL_CLIENTS: JSON.stringify([account, webAccount, ...s2, ...s3])
+    INTERNAL_CLIENTS: JSON.stringify([account, webAccount, ...s2, ...s3, ...s4])
   };
   const check = async () => {
     const res = await fetch(api + '/health/db', {
@@ -114,7 +147,7 @@ export async function isolation(fixture, temp, api, web, credentials, report) {
     assert.equal((await menu.json()).items.length, 7);
   };
   report.phase = 'inverse-auth';
-  for (const client of [account, ...s2, ...s3])
+  for (const client of [account, ...s2, ...s3, ...s4])
     for (const path of ['/health/db', '/v1/menu/query']) {
       const menu = path === '/v1/menu/query';
       const response = await fetch(api + path, {
@@ -154,6 +187,16 @@ export async function isolation(fixture, temp, api, web, credentials, report) {
         await exercisePush(url, s3, db, report, check, s2);
         verifyRestart = await exercise(url, s2, db, report, check);
         await compare(url, 'after');
+        await exerciseOrders(url, s4, db, report, check, s3);
+        await compare(url, 'orders');
+        const edit = signed(
+          versionClient,
+          reads.find((r) => r.id === 'W015'),
+          {}
+        );
+        const order = await fetch(url + edit.url, edit.init);
+        assert.equal(order.status, 200);
+        assert.equal((await order.json()).data.version, 0);
         await db.query('DELETE FROM internal_fixture.dandorak_item WHERE id=91');
         const price = signed(
           webAccount,
@@ -198,7 +241,7 @@ export async function isolation(fixture, temp, api, web, credentials, report) {
     }
     await check();
     const [rows] = await db.query(
-      "SELECT COUNT(*) AS total FROM information_schema.processlist WHERE user in ('observer','writer','push')"
+      "SELECT COUNT(*) AS total FROM information_schema.processlist WHERE user in ('observer','writer','push','orders')"
     );
     assert.equal(rows[0].total, 0);
   }

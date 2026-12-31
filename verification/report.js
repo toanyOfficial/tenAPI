@@ -39,7 +39,9 @@ export function writeReport(report) {
               r.s2Routes +
               ' S2 routes, ' +
               r.s3.routes +
-              ' S3 routes'
+              ' S3 routes, ' +
+              r.s4.routes +
+              ' S4 routes'
             : r.status === 'PASS'
               ? 'executed'
               : '—')) +

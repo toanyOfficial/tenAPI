@@ -1,4 +1,4 @@
-# S0–S2 공식 홈페이지 및 내부 API 호환성 검사
+# S0–S4 공식 홈페이지 및 내부 API 호환성 검사
 
 [검증 계획](../docs/dandorak_web-api-verification-plan.md)의 첫 실행 단위다. S0 착수 시 tenAPI main d887504, official main 0c40d95, web main e8514ac 및 refactor/tenapi-db-access d6d4e81은 [분석 기준](../docs/dandorak_web-api-gap-analysis.md)과 같았다. web은 DB223–236을 포함한 236개 매핑을 유지한다. 현장 카드 자동 완료와 매출·정산의 실제 차등 검사는 각각 W126과 W023·031 구현 시 수행한다.
 
@@ -11,7 +11,7 @@ npm ci --ignore-scripts
 npm ci --prefix src/internal --ignore-scripts --legacy-peer-deps
 npm run verify:contracts
 npm ci --prefix verification --ignore-scripts
-OFFICIAL_REPO=../dandorak_official BUN_BIN=bun CHROMIUM_BIN=/usr/bin/chromium npm run verify:s1
+OFFICIAL_REPO=../dandorak_official BUN_BIN=bun CHROMIUM_BIN=/usr/bin/chromium npm run verify:s4
 ```
 
 - verify:contracts는 기존 공급자와 내부 인증·결과 조회·보고 판정을 검사한다. PR 자동 검사 범위다.
@@ -114,3 +114,33 @@ S2 조회는 S1과 같은 GET 서명이다. 변경은 별도 서비스로 분리
 
 - W125로 처리 상태를 조회한다. 같은 키와 같은 본문으로만 재조회한다. W061 재조회는 claimed와 replayed만 돌려준다. 선점 후 응답 유실·외부 전송 결과 불명·임대 만료·409는 공급자와 작업 증적 대조 전 다시 발송하지 않는다. 워커는 외부 전송 직전 임대 여유와 대상 유효성을 확인하고 장시간 대기한 작업은 보내지 않는다. HTTP와 외부 발송 사이에 기기 변경이 발생할 수 있어 최종 전송 보장은 별도 현장 검증이 필요하다.
 - M-5·6에서 시험 수신처, 관리자 재인증, 기기 교체, KST 경계, 문자 대상 및 단일 워커를 확인한다. 기존 워커 정지와 임대 정리 후 한 실행기만 가동한다. 롤백 시 예약을 먼저 중단하고 미확정 건을 대조한 다음 이전 실행기만 복원한다. W124는 비활성이다. S4 W126 전까지 현장 카드 자동 완료는 기존 실행기가 푸시 후 한 번만 담당한다. 이 PR은 소비자·운영 설정·DB 스키마를 변경하지 않는다.
+
+## S4 주문·견적·결제 요청
+
+[승인된 경로 22개](../docs/dandorak_web-api-gap-analysis.md)와 [전환 계획](../docs/dandorak_web-api-migration-plan.md) DEC-003·006·008을 따른다. 기준은 tenAPI 797b307과 [web e8514ac](https://github.com/toanyOfficial/dandorak_web/tree/e8514ac690669735aac873118148dc70fcc13a8f/lib)이다. src/internal/orders 아래 동명 모듈은 web의 주문·단가·알림·가용성·정기·견적·결제 쿼리와 정책 중 해당 부분을 이식했다. 화면 정규화, 로그인·마감 안내, 주소 검증, 카드 암복호화, 문자 전송과 외부 일정 실행은 web에 남는다.
+
+### 실행과 권한
+
+기존 격리 환경에서 npm run verify:s4를 실행한다. PR에는 verify:contracts를 적용한다. S1 원본 서버와 쓰기 전, S2 이후, S4 이후 같은 데이터를 비교한다. S2·S3은 기존 HTTP·DB 검사를 재실행한다. V12·14·15·18·20·25·28 중 S4 검사는 [계약 검사](../test/s4/orders.test.js)와 [격리 MySQL 검사](s4/mysql.js)를 참조한다. 기존 web 전체 차등, 운영 용량·장애 복구, 실발송과 M-2·3은 별도다.
+
+- 기본 비활성. 내부 서버에서 INTERNAL_ORDERS_ENABLED=true, INTERNAL_ORDERS_DB_USER, INTERNAL_ORDERS_DB_PASSWORD, INTERNAL_ORDERS_POOL_LIMIT(1–10)을 별도로 구성해야 한다. 공식 서버의 설정은 그대로 둔다. 전용 계정은 주문 관련 읽기와 필요한 행 변경에 한정하고 카드 키는 주지 않는다. S1의 버전 조회 사용 시 읽기 계정에 버전 표 SELECT가 필요하다.
+- [경로와 역할](../src/internal/orders/routes.js), [입력 검증](../src/internal/orders/input.js)을 함께 본다. 역할별 서비스 키를 나누고 GET은 W번호:read, 나머지는 W번호:write와 operation:read를 부여한다. W069는 가용성 표를 갱신하므로 쓰기다. S2와 같은 서명 및 Idempotency-Key, JSON 본문을 사용하며 빈 명령은 {}다. 성공 200 data, 처리 중 202 Location, 실패 4xx, DB 장애 503. 결과가 불명확하면 W125 조회 후 동일 키·동일 입력으로만 확인한다.
+- 결제·견적·관리 권한은 web이 세션을 확인한 뒤 해당 전용 자격으로 서명한다. order는 정규화 전화번호 소유자, checkout:admin은 관리 주문 전용이다. regular는 본인 거래처, contract:manager는 담당 거래처, contract:admin은 관리자용이다. 별도 W015:read와 order:version 조합은 주문 상세에 version을 추가한다. 기존 S1 자격에는 필드가 추가되지 않는다. 담당자가 아닌 소비자에게 상세 조회 자격을 넘기지 않는다.
+- 개인정보가 있는 주체·요청·응답·영수증의 접근, 보존 기간과 파기 절차를 운영 전 확인한다. 카드 평문과 로그를 남기지 않는다. W083 일반 기간 검색 외 결제 상세와 월 조회는 payment:sensitive가 필요하다. 구 해시는 null, 지원 형식의 암호문은 web 어댑터에서만 복호화한다.
+
+|ID|입력과 처리|
+|---|---|
+|W069|date, time, province, district. KST 10–15시와 15–19시, 수동 우선, 혼잡 시 최소액 1.5배. 주문 검사는 저장 직전에 읽기 전용으로 다시 한다.|
+|W070–074|검수는 version·detailedAddress·remarks, 알림은 기존 UTC updated_at 초 단위 문자열 version, 좌표는 latitude·longitude, 배차는 senderId·idx·departTime 중 일부다. 배송 전체 교체는 date와 HHmm orderTime 및 배송 필드를 사용하고 이전·현재 슬롯을 갱신한다.|
+|W075–077|officePaymentYn 0/1, 출력 {}, 취소는 version·expectedCancelled·cancelled를 보낸다. 충돌 409는 최신 상태 재조회 후 결정한다.|
+|W078–080|일반 주문은 KST orderDateTime(YYYY-MM-DDTHH:mm), phone, checklistIds, items(itemId·menuName·quantity), 지역·수령 정보 및 paymentRequest. 일반 생성은 설문 marketingResults 선택, 수정은 version과 결제 입력 필수다. 관리자 수동 비용은 MANUAL, 기존 수동 비용 유지는 PRESERVE. 정기는 clientId·orderDate·departTime·detailedAddress·remarks·rows(itemId 또는 itemClientId와 qty) 및 payment. 정기 운송은 품목 119 계약 수량을 유지한다. 생성 시 headerId와 version을 반환한다.|
+|W081·082·128|분할 생성 {} 후 quoteId로 W034 상세 조회. 교체 시 헤더와 discount_amount, details(menu_name·quantity·unit_price·sort_order·선택 memo) 전체 전송. 삭제는 관리자 전용이며 상세와 헤더를 함께 삭제한다.|
+|W083·084|startDate·endDate와 선택 필터(배열은 쉼표 구분), 또는 orderId 및 선택 monthly=true. W084는 단일 요청 상세다.|
+|W085–088|payment로 추가, orderId로 삭제 대상 재확인, completed 불리언으로 결제와 증빙을 각각 처리한다. 금전 이동은 없다.|
+|W126|payment-batch 단독 자격으로 {}만 받는다. 요청 키 최초 예약 시점의 서울 전날을 UTC 구간으로 환산한다. 미취소·사무실 결제 해제·현장 카드·미완료 조건만 갱신한다. 같은 키는 원래 건수, 새 키는 현재 대상 건수다. 수동 해제 후 당일 재완료, 누락 날짜 소급 금지, 세금 상태 유지. W067이 예외 없이 종료된 뒤 기존 실행기가 별도 키로 호출한다.|
+
+### 전환 전 필수 조건
+
+1. [격리 시험 스키마](s4/schema.sql)는 운영 설치 스크립트로 사용하지 않는다. 운영에는 기존 S2 영수증, 주문·결제·설문·가용성 표 및 별도 검토할 tenapi_order_gate(단일 행 id=1), tenapi_order_versions, tenapi_order_events가 필요하다. tenant 하나당 DB 하나를 사용한다. 기존 주문 ID 최댓값과 할당 행을 대조한다. 게이트 행 잠금과 SERIALIZABLE로 쓰기를 직렬화한다. 슬롯, 번호, 분할, 버전과 영수증을 함께 확정한다. 부하와 락 대기를 측정하고 기존 web 및 S5 직접 쓰기와 동시에 열지 않는다.
+2. 알림 참조는 주문과 함께 커밋한다. INTERNAL_ORDER_EVENTS_ENABLED=true는 S3 전용 풀과 주문 풀이 모두 있을 때 별도로 설정한다. 단일 실행자가 미처리 참조를 순서대로 W064에 전달한다. 전송은 S3 워커가 담당한다. 영수증 재사용으로 중복 등록을 방지하며 처리 불명 시 대기한다. 첫 실패가 후속 건을 막을 수 있으므로 미처리 건과 가장 오래된 대기 시간을 감시한다. 오래된 참조는 수신자·주문 상태를 대조한 뒤 재개한다. 기존 알림 발행자를 동시에 사용하지 않는다.
+3. 기존 DB 연결을 유지하고 전환 창과 복구 연습 승인 전에는 서버·릴레이·배치 전환을 하지 않는다. 신규 쓰기를 막고 진행 중 거래 종료, W125와 주문·결제·이벤트 대조, 미확정 건 해소 후 전체 업무군을 복귀한다. W126은 기존 배치와 동시 실행하지 않는다. 실결제·발송·운영 데이터 변경은 이번 검증에 포함하지 않는다.

@@ -13,7 +13,8 @@ const unit = async () =>
       'test/s0/*.test.js',
       'test/s1/*.test.js',
       'test/s2/*.test.js',
-      'test/s3/*.test.js'
+      'test/s3/*.test.js',
+      'test/s4/*.test.js'
     ],
     {
       env: { PATH: process.env.PATH },
@@ -33,6 +34,7 @@ const suites = {
   s1: { unit, official },
   s2: { unit, official },
   s3: { unit, official },
+  s4: { unit, official },
   all: { unit, official, web: null, mixedLoad: null, fieldReview: null }
 };
 if (!Object.hasOwn(suites, mode)) throw Error('Unknown verification scope');

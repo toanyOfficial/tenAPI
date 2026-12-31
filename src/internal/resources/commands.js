@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { Problem, expect } from './input.js';
 const owner = 'service_id=? AND tenant_id=? AND subject_id=? AND operation_key=?';
+const leaseSeconds = 60;
 const table = 'tenapi_operation_receipts';
 
 function replay(row, digest) {
@@ -20,7 +21,7 @@ function businessError(err) {
     return new Problem(422, 'OUT_OF_RANGE');
 }
 // The first autocommit reserves the key. A lost response must never cause a second write.
-export async function command(pool, actor, key, op, input, work) {
+export async function command(pool, actor, key, op, input, work, { serializable = false } = {}) {
   expect(pool, 'WRITES_DISABLED', 503);
   const ids = [actor.service, actor.tenant, actor.subject, key];
   const digest = createHash('sha256')
@@ -47,7 +48,7 @@ export async function command(pool, actor, key, op, input, work) {
     try {
       await c.execute(
         `INSERT INTO ${table}(service_id,tenant_id,subject_id,operation_key,status,request_hash,claim_id,lease_until)
- VALUES(?,?,?,?,'PENDING',?,?,UTC_TIMESTAMP()+INTERVAL 60 SECOND)`,
+ VALUES(?,?,?,?,'PENDING',?,?,UTC_TIMESTAMP()+INTERVAL ${leaseSeconds} SECOND)`,
         [...ids, digest, claim]
       );
     } catch (err) {
@@ -56,16 +57,22 @@ export async function command(pool, actor, key, op, input, work) {
       reusable = true;
       return replay(row, digest);
     }
+    if (serializable) await c.query('SET TRANSACTION ISOLATION LEVEL SERIALIZABLE');
     await c.beginTransaction();
+    // The first reservation fixes the batch day even when it waits across KST midnight.
+    const window =
+      op === 'W126'
+        ? `,DATE_FORMAT(lease_until - INTERVAL ${leaseSeconds} SECOND + INTERVAL 9 HOUR,'%Y-%m-%d') batch_day`
+        : '';
     const [[row]] = await c.execute(
-      `SELECT claim_id,status,lease_until>UTC_TIMESTAMP() active_claim FROM ${table} WHERE ${owner} FOR UPDATE`,
+      `SELECT claim_id,status,lease_until>UTC_TIMESTAMP() active_claim${window} FROM ${table} WHERE ${owner} FOR UPDATE`,
       ids
     );
     expect(row?.claim_id === claim && row.status === 'PENDING' && row.active_claim, 'UNKNOWN_RESULT', 503);
     await c.query('SAVEPOINT business');
     let result, failure;
     try {
-      result = { status: 200, data: await work(c) };
+      result = { status: 200, data: await work(c, row.batch_day) };
     } catch (e) {
       failure = businessError(e);
       if (!failure) throw e;

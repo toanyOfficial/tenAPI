@@ -1,3 +1,5 @@
+import { startRelay } from './orders/outbox.js';
+import { ordersHandler } from './orders/index.js';
 import { pushHandler } from './push/index.js';
 import { resourcesHandler } from './resources/index.js';
 import { reader } from './reads.js';
@@ -59,20 +61,47 @@ function start() {
       timezone: '+09:00'
     });
   }
+  let orders;
+  if (process.env.INTERNAL_ORDERS_ENABLED === 'true') {
+    const user = required('ORDERS_DB_USER');
+    if ([options.user, process.env.INTERNAL_WRITE_DB_USER, process.env.INTERNAL_PUSH_DB_USER].includes(user))
+      throw Error('Separate order account required');
+    orders = mysql.createPool({
+      ...options,
+      user,
+      password: required('ORDERS_DB_PASSWORD'),
+      connectionLimit: positive('ORDERS_POOL_LIMIT', 10),
+      timezone: 'Z',
+      supportBigNumbers: true
+    });
+  }
   const server = createInternal(
     clients,
     lookupOperation(pool),
     reader(pool),
     resourcesHandler(pool, writer),
-    push && pushHandler(push)
+    push && pushHandler(push),
+    orders && ordersHandler(orders)
   );
-  const end = () => Promise.all([pool.end(), writer?.end(), push?.end()]);
+  const relay = process.env.INTERNAL_ORDER_EVENTS_ENABLED === 'true';
+  const tenant = clients.find(
+    (c) => c.scopes.includes('W078:write') || c.scopes.includes('W080:write')
+  )?.tenant;
+  if (relay && (!orders || !push || !tenant)) throw Error('Missing relay settings');
+  let stop;
+  const end = async () => {
+    await stop?.();
+    await Promise.all([pool.end(), writer?.end(), push?.end(), orders?.end()]);
+  };
   server.once('error', () => {
     console.error('Internal listener unavailable');
     process.exitCode = 1;
     void end();
   });
-  server.listen(port, '127.0.0.1', () => console.log('Internal listener ready'));
+  server.listen(port, '127.0.0.1', () => {
+    if (relay) stop = startRelay(orders, push, tenant);
+    console.log('Internal listener ready');
+  });
   const close = () => server.close(end);
   process.once('SIGTERM', close);
   process.once('SIGINT', close);

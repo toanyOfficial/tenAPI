@@ -25,3 +25,9 @@ export async function snapshot(pool, read) {
     else connection.destroy();
   }
 }
+
+// S4 has already opened a transaction on this connection, including its receipt.
+export function withinCommand(connection, work) {
+  const tx = drizzle(connection);
+  return connections.run(tx, work, tx);
+}

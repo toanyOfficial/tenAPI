@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { directLocalRequest } from './api.js';
+import { createAuth } from './console-auth.js';
 import { normalize } from './menu.js';
 
 const assets = new Map();
@@ -32,31 +33,34 @@ async function menuBody(req, imageIds) {
   return Buffer.byteLength(body) <= 1024 * 1024 ? body : null;
 }
 
-export function createConsole(apiPort, imageIds = []) {
+export function createConsole(apiPort, imageIds = [], credentials) {
+  const authorize = credentials && createAuth(credentials);
   const base = 'http://127.0.0.1:' + port(apiPort);
   if (!normalize({ imageIds })) throw Error('Invalid CONSOLE_IMAGE_IDS');
   return createServer({ requestTimeout: 15000, headersTimeout: 10000 }, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Content-Security-Policy', "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'none'");
+    res.setHeader('Content-Security-Policy', "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'");
     function send(status, value, type = 'application/json') {
       res.writeHead(status, { 'Content-Type': type + '; charset=utf-8' });
       res.end(type === 'application/json' ? JSON.stringify(value) : value);
     }
-    if (!directLocalRequest(req)) return send(403, { code: 'LOCAL_ONLY' });
-    const asset = assets.get(req.url);
+    if (authorize) {
+      if (!await authorize(req, res, send)) return;
+    } else if (!directLocalRequest(req)) return send(403, { code: 'LOCAL_ONLY' });
+    const asset = assets.get(req.url === '/console/' ? '/console' : req.url);
     if (req.method === 'GET' && asset) return send(200, asset.data, asset.type);
 
-    const health = req.method === 'GET' && req.url === '/health/db';
-    const menu = req.method === 'POST' && req.url === '/v1/menu/query';
+    const health = req.method === 'GET' && req.url === '/console/api/health/db';
+    const menu = req.method === 'POST' && req.url === '/console/api/v1/menu/query';
     const config = req.method === 'GET' && req.url === '/console/config';
     if (!health && !menu && !config) return send(404, { code: 'NOT_FOUND' });
     // Only same-origin console scripts can supply this header without a CORS preflight.
     if (req.headers['x-tenapi-console'] !== '1' ||
-        (req.headers.origin && req.headers.origin !== 'http://' + req.headers.host)) {
+        (!authorize && req.headers.origin && req.headers.origin !== 'http://' + req.headers.host)) {
       return send(403, { code: 'LOCAL_ONLY' });
     }
-    if (config) return send(200, { imageIds, apiPort });
+    if (config) return send(200, { imageIds, apiPort, authenticated: !!authorize });
     let body;
     if (menu) {
       if (req.headers['content-type'] !== 'application/json') return send(415, { code: 'EXPECTED_JSON' });
@@ -64,7 +68,7 @@ export function createConsole(apiPort, imageIds = []) {
       if (!body) return send(400, { code: 'INVALID_FILTERS' });
     }
     try {
-      const result = await fetch(base + req.url, {
+      const result = await fetch(base + (health ? '/health/db' : '/v1/menu/query'), {
         method: req.method, headers: menu ? { 'Content-Type': 'application/json' } : {},
         body, redirect: 'error', signal: AbortSignal.timeout(15000)
       });
@@ -79,6 +83,14 @@ if (import.meta.main) {
   const apiPort = port(process.env.PORT ?? 3000);
   const uiPort = port(process.env.CONSOLE_PORT ?? 3901);
   if (apiPort === uiPort) throw Error('CONSOLE_PORT must differ from PORT');
-  const server = createConsole(apiPort, JSON.parse(process.env.CONSOLE_IMAGE_IDS ?? '[]'));
-  server.listen(uiPort, '127.0.0.1', () => console.log('http://127.0.0.1:' + uiPort + '/console'));
+  const remote = process.argv.includes('--https');
+  if (!remote && process.env.CONSOLE_ORIGIN) throw Error('Use npm run console:https with CONSOLE_ORIGIN');
+  const credentials = remote ? {
+    origin: process.env.CONSOLE_ORIGIN,
+    admin: process.env.CONSOLE_ADMIN_ID,
+    passwordHash: process.env.CONSOLE_PASSWORD_HASH
+  } : undefined;
+  const server = createConsole(apiPort, JSON.parse(process.env.CONSOLE_IMAGE_IDS ?? '[]'), credentials);
+  const origin = credentials?.origin ?? 'http://127.0.0.1:' + uiPort;
+  server.listen(uiPort, '127.0.0.1', () => console.log(origin + '/console'));
 }

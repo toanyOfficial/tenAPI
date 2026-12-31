@@ -8,6 +8,8 @@
   },
   "scripts": {
     "console:local": "node --env-file-if-exists=.env src/console.js",
+    "console:https": "node --env-file-if-exists=.env src/console.js --https",
+    "console:password": "node src/console-auth.js",
     "start": "node --env-file-if-exists=.env src/main.js",
     "test": "node --test test/api.test.js test/console.test.js",
     "test:mysql": "node --test test/mysql.test.js",

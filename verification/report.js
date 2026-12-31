@@ -31,7 +31,13 @@ export function writeReport(report) {
               r.candidate.cases +
               ' HTTP, Chromium, W125, ' +
               r.webRoutes +
-              ' S1 routes'
+              ' S1 routes, ' +
+              r.s1_before +
+              ' before and ' +
+              r.s1_after +
+              ' after, ' +
+              r.s2Routes +
+              ' S2 routes'
             : r.status === 'PASS'
               ? 'executed'
               : '—')) +

@@ -5,11 +5,15 @@ import { decide, writeReport } from './report.js';
 const mode = process.argv[2];
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
 const unit = async () =>
-  execFileSync(process.execPath, ['--test', 'test/api.test.js', 'test/s0/*.test.js', 'test/s1/*.test.js'], {
-    env: { PATH: process.env.PATH },
-    stdio: 'inherit',
-    timeout: 60000
-  });
+  execFileSync(
+    process.execPath,
+    ['--test', 'test/api.test.js', 'test/s0/*.test.js', 'test/s1/*.test.js', 'test/s2/*.test.js'],
+    {
+      env: { PATH: process.env.PATH },
+      stdio: 'inherit',
+      timeout: 60000
+    }
+  );
 const official = async (row) => {
   row.phase = 'prepare';
   const { verifyOfficial } = await import('./official.js');
@@ -20,6 +24,7 @@ const suites = {
   official: { official },
   s0: { unit, official },
   s1: { unit, official },
+  s2: { unit, official },
   all: { unit, official, web: null, mixedLoad: null, fieldReview: null }
 };
 if (!Object.hasOwn(suites, mode)) throw Error('Unknown verification scope');
@@ -46,7 +51,8 @@ for (const [id, execute] of Object.entries(plan)) {
     const error = err.error ?? err;
     // Never serialize subprocess arguments, HTTP payloads, environment or SQL.
     row.status = ['prepare', 'docker', 'baseline'].includes(row.phase) ? 'BLOCKED' : 'FAIL';
-    row.reason = [row.phase, error.code || error.name].filter(Boolean).join(' / ');
+    const frame = err.stack?.match(/\/verification\/([a-zA-Z0-9_./-]+\.js:\d+:\d+)/)?.[1];
+    row.reason = [row.phase, error.code || error.name, err.cause?.code, frame].filter(Boolean).join(' / ');
   }
 }
 report.status = decide(Object.keys(plan), report.results)

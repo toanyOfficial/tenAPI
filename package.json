@@ -14,6 +14,7 @@
     "verify:dandorak-official": "node verification/run.js official",
     "verify:s0": "node verification/run.js s0",
     "verify:s1": "node verification/run.js s1",
+    "verify:s2": "node verification/run.js s2",
     "verify:all": "node verification/run.js all",
     "start:internal": "node src/internal/main.js"
   },

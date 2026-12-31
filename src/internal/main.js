@@ -1,3 +1,4 @@
+import { resourcesHandler } from './resources/index.js';
 import { reader } from './reads.js';
 import { readFileSync } from 'node:fs';
 import mysql from 'mysql2/promise';
@@ -18,7 +19,7 @@ function start() {
   const port = positive('PORT', 65535);
   if (port === 3900) throw Error('Reserved port');
   const clients = JSON.parse(required('CLIENTS'));
-  const pool = mysql.createPool({
+  const options = {
     serverPublicKey: readFileSync(required('DB_PUBLIC_KEY_FILE')),
     host: '127.0.0.1',
     port: positive('DB_PORT', 65535),
@@ -29,15 +30,28 @@ function start() {
     waitForConnections: false,
     connectTimeout: 3000,
     charset: 'utf8mb4'
-  });
-  const server = createInternal(clients, lookupOperation(pool), reader(pool));
+  };
+  const pool = mysql.createPool(options);
+  let writer;
+  if (process.env.INTERNAL_WRITE_ENABLED === 'true') {
+    const user = required('WRITE_DB_USER');
+    if (user === options.user) throw Error('Separate account required');
+    writer = mysql.createPool({
+      ...options,
+      user,
+      password: required('WRITE_DB_PASSWORD'),
+      connectionLimit: positive('WRITE_POOL_LIMIT', 20)
+    });
+  }
+  const server = createInternal(clients, lookupOperation(pool), reader(pool), resourcesHandler(pool, writer));
+  const end = () => Promise.all([pool.end(), writer?.end()]);
   server.once('error', () => {
     console.error('Internal listener unavailable');
     process.exitCode = 1;
-    void pool.end();
+    void end();
   });
   server.listen(port, '127.0.0.1', () => console.log('Internal listener ready'));
-  const close = () => server.close(() => pool.end());
+  const close = () => server.close(end);
   process.once('SIGTERM', close);
   process.once('SIGINT', close);
 }

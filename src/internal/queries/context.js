@@ -16,7 +16,7 @@ export async function snapshot(pool, read) {
     await connection.query("SET SESSION time_zone='+00:00'");
     await connection.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
     await connection.query('START TRANSACTION READ ONLY');
-    const result = await connections.run(drizzle(connection), read);
+    const result = await connections.run(drizzle(connection), read, connection);
     await connection.commit();
     reusable = true;
     return result;

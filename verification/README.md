@@ -1,4 +1,4 @@
-# S0 공식 홈페이지 호환성 검사
+# S0–S2 공식 홈페이지 및 내부 API 호환성 검사
 
 [검증 계획](../docs/dandorak_web-api-verification-plan.md)의 첫 실행 단위다. S0 착수 시 tenAPI main d887504, official main 0c40d95, web main e8514ac 및 refactor/tenapi-db-access d6d4e81은 [분석 기준](../docs/dandorak_web-api-gap-analysis.md)과 같았다. web은 DB223–236을 포함한 236개 매핑을 유지한다. 현장 카드 자동 완료와 매출·정산의 실제 차등 검사는 각각 W126과 W023·031 구현 시 수행한다.
 
@@ -32,7 +32,7 @@ sandbox.js의 SHA로 추출한 기존 서버와 작업 트리 서버를 비교�
 
 GET /v1/operations/{key}는 operation:read 권한을 요구한다. Bearer 외에 X-Service, X-Tenant, X-Subject, X-Timestamp(밀리초), X-Nonce와 X-Signature를 보낸다. 서명은 tenapi-internal, 서비스, 테넌트, 주체, GET, 원문 경로, 시각, nonce를 LF로 이어 signingKey를 hex 디코딩한 키로 HMAC-SHA256한 소문자 hex다. 호출 서비스가 세션으로부터 주체와 테넌트를 검증해야 한다. 시각 오차 30초, 서비스별 nonce 중복은 단일 프로세스 메모리에서 60초 차단한다. 재시작과 다중 인스턴스를 넘는 쓰기 보호 수단으로 사용할 수 없다.
 
-시험용 처리 기록은 internal.js에서만 생성한다. 서비스·테넌트·주체·키가 모두 일치해야 PENDING, COMMITTED, FAILED 중 상태만 반환한다. 미발견·타인 기록은 404, 저장소 장애는 503이며 어느 경우에도 쓰기를 자동 재실행하지 않는다. 영속 기록 생성, 보존 정책, 잠금과 업무 결과의 원자적 확정은 별도 스키마 검토 전까지 보류한다. 운영에서 이 리스너를 활성화하지 않는다.
+시험용 처리 기록은 격리 검증 DB에서만 생성한다. 서비스·테넌트·주체·키가 모두 일치해야 PENDING, COMMITTED, FAILED 중 상태만 반환한다. 미발견·타인 기록은 404, 저장소 장애는 503이며 어느 경우에도 쓰기를 자동 재실행하지 않는다. S2의 처리 기록은 아래 시험용 스키마로 검증한다. 운영 적용과 보존 정책은 별도 검토 대상이다. 운영에서 이 리스너를 활성화하지 않는다.
 
 ## S1 내부 조회 37개
 
@@ -51,3 +51,39 @@ GET /v1/operations/{key}는 operation:read 권한을 요구한다. Bearer 외에
 ### 검증 한계와 전환 조건
 
 verify:s1은 S0 비교와 함께 일회용 DB의 별도 스키마에서 SELECT 전용 계정으로 37개 경로를 호출한다. 고정 합성 자료는 web 검증용 DDL에서 관련 테이블을 추출하고 최신 수거 일정 열을 추가했다. 운영 스키마에 적용하지 않는다. V26·27의 중복 배치, 취소, 월 경계, 미등록 상품과 운송비를 검산하고 매출 6개 축과 정기 정산 조회 중 official 메뉴·DB 상태도 호출한다. 전체 경로의 성공 응답과 주요 업무 결과를 검사한다. web 전체 직접 DB 응답과의 필드별 비교, 실제 인증 어댑터와 운영 부하·현장 검증은 남아 있다. 해당 검증 전에는 web의 연결을 전환하지 않는다. 롤백은 내부 리스너만 종료한다.
+
+## S2 원재료·레시피·일정·발행처
+
+루트와 내부, 검증 패키지는 위와 같이 설치한다. 전체 이력을 가진 저장소에서 다음 명령으로 S0–S2를 함께 검사한다.
+
+```sh
+OFFICIAL_REPO=../dandorak_official BUN_BIN=bun CHROMIUM_BIN=/usr/bin/chromium npm run verify:s2
+```
+
+- PR에서 자동 실행하는 verify:contracts는 경로·권한·입력·서명·중복 처리 단위 검사다. 통합 검사는 공식 홈페이지 서버와 브라우저, 별도 스키마의 읽기 계정과 쓰기 계정을 사용한다. [업무 검사](s2/mysql.js)와 [합성 테이블](s2/schema.sql)은 일회용 컨테이너 전용이다.
+- [S1 비교기](s2/compatibility.js)는 main 병합본 2cabf93e79f8ddca64aed291b19dc03aeb0ae719의 서버·경로·요청 생성기를 추출한다. S1 서버와 후보가 같은 시점의 같은 시험 DB를 읽는다. S2 작업 전후 각각 37건의 성공 상태, Content-Type, Cache-Control과 전체 JSON을 대조한다. 일정 변경이 반영되는 W024·026도 두 버전 간 일치를 요구하고 W026은 실제 변경까지 확인한다. 나머지 35건은 작업 전과도 일치해야 한다.
+- V13에서 기준단위 환산, 중복 경쟁, 가격 누락, 동일일 최신 단가, 수율과 발행처 키워드 실패 시 롤백을 확인한다. W052는 헤더 및 단가 일괄 조회 두 번으로 계산한다. 합성 데이터 EXPLAIN에서 종속 서브쿼리가 없는지 확인한다. V20에서 동일 키 동시 요청, 본문 충돌, 재기동 후 재요청, W125 성공·실패 상태를 확인한다. 커밋 응답 유실은 단위 시험에서 모의한다.
+
+### 내부 계약
+
+[경로와 역할](../src/internal/resources/routes.js) · [필드 검사](../src/internal/resources/input.js) · [서명 예제](s2/client.js)
+
+S2 조회는 S1과 같은 GET 서명이다. 변경은 별도 서비스로 분리해 대상 W번호의 `:write`와 operation:read만 부여한다. 기존 서명의 역할 다음에 Idempotency-Key와 원본 JSON 바이트의 SHA-256 소문자 hex를 LF로 이어 서명한다. POST·PATCH·PUT·DELETE 모두 JSON을 전송한다. 본문 필드가 없는 삭제는 빈 객체를 사용한다. 의도별 UUID를 유지하고 요청마다 nonce와 서명은 새로 만든다. W125에는 같은 서비스·주체·테넌트로 기존 서명 규칙을 사용한다.
+
+|API|입력과 처리|
+|---|---|
+|W036–039|ingredient_id로 조회. 등록은 ingredient_id, unit_name, to_base_unit. 수정은 단위명이나 계수.|
+|W040–043|선택 keyword로 검색. name, base_unit, unit_type(WEIGHT, VOLUME, COUNT). 이력이 있는 재료 삭제·기준단위 변경은 409.|
+|W044–045|선택 startDate, endDate. 등록은 price, quantity, unit. KST 오늘 단가로 저장.|
+|W046–048|dandorak_item_id로 조회. 등록은 품목과 yield_qty, 수정은 yield_qty.|
+|W049–052|ingredient_id, input_qty, input_unit으로 구성 저장. 최신 단가가 없으면 첫 누락 재료를 422로 반환.|
+|W053|날짜와 직원 ID에 role 1–4를 저장. 직원·일자별 MySQL 이름 잠금과 직원 행 공유 잠금으로 같은 일정의 동시 변경을 직렬화.|
+|W054–055|keyword와 limit(기본 100, 최대 300) 또는 발행처 ID.|
+|W056–057|keyword로 별칭 추가. 삭제는 경로의 키워드 ID와 본문의 vendorId를 함께 확인.|
+|W058–059|수정은 phone, channelNickname, primaryEmail, memo, address 중 일부. 등록은 officialName, phone, channelNickname 필수. businessNo, uniqueNo, representativeName 선택. 명칭·사업자번호·메일 키워드도 함께 저장.|
+
+### 쓰기 전환 제한
+
+기본적으로 저장은 비활성이다. 내부 조회 계정과 다른 INTERNAL_WRITE_DB_USER, INTERNAL_WRITE_DB_PASSWORD, INTERNAL_WRITE_POOL_LIMIT 및 INTERNAL_WRITE_ENABLED=true가 있어야 한다. 이름 잠금은 단일 MySQL 서버 범위이므로 다중 쓰기 서버에서는 사용하지 않는다. 기존 INTERNAL_DB_NAME과 같은 DB에서 대상 업무 테이블의 필요한 DML, 접수 테이블의 조회·추가·수정만 허용한다. 처리 기록은 서비스·테넌트·주체·키가 유일해야 한다. 키와 정규화된 대상·본문이 충돌하면 409다. 처리 중이면 202와 조회 위치를 반환한다. 업무 실패 시 저장점을 되돌린 후 실패 상태를 확정한다. 완료 결과는 업무 변경과 함께 커밋한다. 커밋 여부가 불명확하면 연결을 폐기하고 자동 재시도하지 않는다.
+
+운영 DDL은 포함하지 않는다. 원가 테이블은 web 검증용 정의를 참고한 합성 구조이며 실제 숫자 자릿수와 제약 확인이 필요하다. 운영 적용 전 테이블·인덱스·시간대, 접수 기록의 보존·삭제 권한, 계정별 연결 예산, 기존 직접 쓰기 중단 순서를 확인한다. 임대가 끝난 PENDING도 재실행하지 않는다. 담당자가 접수 행 잠금과 업무 커밋 증적을 대조하기 전까지 보류한다. 롤백 시 신규 쓰기를 먼저 막고 진행 중 요청과 완료 내역을 대조한 후 기존 경로를 재개한다.

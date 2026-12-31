@@ -1,3 +1,5 @@
+import { resources } from './resources/routes.js';
+import { Problem } from './resources/input.js';
 import { reads } from './routes.js';
 import { validate, InputError, requireValue } from './input.js';
 import { createHash, createHmac, timingSafeEqual, randomUUID } from 'node:crypto';
@@ -31,7 +33,8 @@ function authenticate(services, seen, req, now, body, route) {
     return;
   const parts = ['tenapi-internal', service, tenant, subject, req.method, req.url, timestamp, nonce];
   if (route.role) parts.push(one('x-role'));
-  if (req.method === 'POST') parts.push(createHash('sha256').update(body).digest('hex'));
+  if (route.write) parts.push(one('idempotency-key'));
+  if (req.method === 'POST' || route.write) parts.push(createHash('sha256').update(body).digest('hex'));
   const message = parts.join('\n');
   const expected = createHmac('sha256', Buffer.from(client.signingKey, 'hex')).update(message).digest();
   if (!timingSafeEqual(expected, Buffer.from(signature, 'hex'))) return;
@@ -45,7 +48,7 @@ function authenticate(services, seen, req, now, body, route) {
   return { role: one('x-role'), service, tenant, subject, scopes: client.scopes };
 }
 
-export function createInternal(clients, lookup, read) {
+export function createInternal(clients, lookup, read, handleResource) {
   const services = new Map();
   const secrets = new Set();
   if (!Array.isArray(clients) || !clients.length) throw Error('Missing internal clients');
@@ -58,7 +61,7 @@ export function createInternal(clients, lookup, read) {
       !Array.isArray(scopes) ||
       !scopes.every(
         (s) =>
-          [...routes, ...reads].some((r) => r.scope === s) ||
+          [...routes, ...reads, ...resources].some((r) => r.scope === s) ||
           ['order:all', 'regular:all', 'regular:manager'].includes(s)
       )
     ) {
@@ -68,6 +71,12 @@ export function createInternal(clients, lookup, read) {
       if (!validKey(value) || secrets.has(value)) throw Error('Invalid internal secret');
       secrets.add(value);
     }
+    if (
+      scopes.some((s) => s.endsWith(':write')) &&
+      (!scopes.includes('operation:read') ||
+        scopes.some((s) => !s.endsWith(':write') && s !== 'operation:read'))
+    )
+      throw Error('Dedicated writer required');
     if (scopes.some((scope) => scope !== 'operation:read')) {
       if (typeof tenant !== 'string' || !identifier.test(tenant) || (boundTenant && tenant !== boundTenant))
         throw Error('Invalid tenant');
@@ -90,9 +99,10 @@ export function createInternal(clients, lookup, read) {
     const [path, search] = req.url.split('?');
     const route =
       routes.find((r) => req.method === r.method && r.path.test(req.url)) ||
+      (handleResource && resources.find((r) => req.method === r.method && r.path.test(path))) ||
       (read && reads.find((r) => req.method === r.method && r.path.test(path)));
     if (!route) return fail(404, 'NOT_FOUND');
-    const post = req.method === 'POST';
+    const post = req.method === 'POST' || route.write;
     const length = Number(req.headers['content-length'] || 0);
     if (
       req.headers['transfer-encoding'] ||
@@ -124,6 +134,12 @@ export function createInternal(clients, lookup, read) {
             throw new InputError();
           }
         }
+        if (resources.includes(route)) {
+          const key = req.headers['idempotency-key'];
+          const result = await handleResource(route, actor, path, raw, key);
+          if (result.status === 202) res.setHeader('Location', '/v1/operations/' + key);
+          return send(result.status, { data: result.data });
+        }
         const input = validate(route, actor, route.path.exec(path)[1], raw);
         const data = await read(route, actor, input);
         if (data == null && ['W015', 'W017', 'W033', 'W034'].includes(route.id))
@@ -135,6 +151,10 @@ export function createInternal(clients, lookup, read) {
       if (!['PENDING', 'COMMITTED', 'FAILED'].includes(row.status)) return fail(500, 'INVALID_STATE');
       send(200, { data: { status: row.status } });
     } catch (error) {
+      if (error instanceof Problem)
+        return send(error.status, {
+          error: { code: error.code, message: error.code, requestId, details: error.details }
+        });
       if (error instanceof InputError)
         return fail(
           error.status,

@@ -1,15 +1,24 @@
+import { reference } from './s2/compatibility.js';
+import { accounts } from './s2/client.js';
+import { exercise } from './s2/mysql.js';
 import { signed } from './contracts/dandorak_web/cases.js';
 import { readFileSync } from 'node:fs';
 import { reads } from '../src/internal/routes.js';
 import { checkReads } from './contracts/dandorak_web/mysql.js';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
-import { start, token, run, cleanEnv } from './sandbox.js';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { start, token, cleanEnv } from './sandbox.js';
 
-function expectStartupFailure(env) {
-  assert.throws(
-    () => run(process.execPath, ['src/internal/main.js'], { env: { ...cleanEnv, ...env }, timeout: 8000 }),
-    (err) => err.status === 1 && !err.signal
+// Keep the HTTP event loop responsive while the two negative startup checks run.
+async function expectStartupFailure(env) {
+  await assert.rejects(
+    promisify(execFile)(process.execPath, ['src/internal/main.js'], {
+      env: { ...cleanEnv, ...env },
+      timeout: 15000
+    }),
+    (err) => err.code === 1 && !err.signal
   );
 }
 
@@ -52,35 +61,85 @@ export async function isolation(fixture, temp, api, web, credentials, report) {
     INTERNAL_DB_NAME: 'internal_fixture',
     INTERNAL_CLIENTS: JSON.stringify([account, webAccount])
   };
+  report.phase = 'seed-s2';
+  const s2 = accounts(token);
+  const writerPassword = token();
+  const schema = readFileSync(new URL('./s2/schema.sql', import.meta.url), 'utf8');
+  for (const statement of schema.split(/;\s*\n/)) if (statement.trim()) await db.query(statement);
+  await db.query("CREATE USER 'writer'@'%' IDENTIFIED BY ?", [writerPassword]);
+  await db.query("GRANT SELECT ON internal_fixture.* TO 'writer'@'%'");
+  for (const table of [
+    'tenapi_operation_receipts',
+    'ingredient',
+    'ingredient_price',
+    'ingredient_unit_conversion',
+    'recipe',
+    'recipe_item',
+    'vendor_master',
+    'vendor_keyword',
+    'dandorak_schedule'
+  ]) {
+    await db.query('GRANT INSERT,UPDATE,DELETE ON internal_fixture.' + table + " TO 'writer'@'%'");
+  }
+  const candidate = {
+    ...env,
+    INTERNAL_WRITE_ENABLED: 'true',
+    INTERNAL_WRITE_POOL_LIMIT: '3',
+    INTERNAL_WRITE_DB_USER: 'writer',
+    INTERNAL_WRITE_DB_PASSWORD: writerPassword,
+    INTERNAL_CLIENTS: JSON.stringify([account, webAccount, ...s2])
+  };
   const check = async () => {
     const res = await fetch(api + '/health/db', {
       headers: { authorization: 'Bearer ' + credentials.HEALTH_TOKEN },
       signal: AbortSignal.timeout(5000)
     });
+    assert.equal(res.status, 200);
     assert.deepEqual(await res.json(), { ok: true });
     const menu = await fetch(web + '/api/menu', { signal: AbortSignal.timeout(12000) });
+    assert.equal(menu.status, 200);
     assert.equal((await menu.json()).items.length, 7);
   };
-  for (const path of ['/health/db', '/v1/menu/query']) {
-    const menu = path === '/v1/menu/query';
-    const response = await fetch(api + path, {
-      method: menu ? 'POST' : 'GET',
-      headers: { authorization: 'Bearer ' + account.token, 'content-type': 'application/json' },
-      body: menu ? JSON.stringify({ imageIds: [1] }) : undefined,
-      signal: AbortSignal.timeout(5000)
-    });
-    assert.equal(response.status, 401);
-    await response.arrayBuffer();
-  }
-  expectStartupFailure({});
-  expectStartupFailure({ ...env, INTERNAL_PORT: new URL(api).port });
+  report.phase = 'inverse-auth';
+  for (const client of [account, ...s2])
+    for (const path of ['/health/db', '/v1/menu/query']) {
+      const menu = path === '/v1/menu/query';
+      const response = await fetch(api + path, {
+        method: menu ? 'POST' : 'GET',
+        headers: {
+          authorization: 'Bearer ' + client.token,
+          'content-type': 'application/json',
+          connection: 'close'
+        },
+        body: menu ? JSON.stringify({ imageIds: [1] }) : undefined,
+        signal: AbortSignal.timeout(5000)
+      });
+      assert.equal(response.status, 401);
+      await response.arrayBuffer();
+    }
+  report.phase = 'startup-isolation';
+  await expectStartupFailure({});
+  await expectStartupFailure({ ...env, INTERNAL_PORT: new URL(api).port });
   await check();
+  let verifyRestart;
   for (let iteration = 0; iteration < 2; iteration++) {
     const cleanup = new AsyncDisposableStack();
     try {
-      const url = await start('.', process.execPath, ['src/internal/main.js'], env, cleanup, 'INTERNAL_PORT');
+      report.phase = 's1-start';
+      const compare = iteration === 0 ? await reference(temp, env, webAccount, cleanup, report) : null;
+      const url = await start(
+        '.',
+        process.execPath,
+        ['src/internal/main.js'],
+        candidate,
+        cleanup,
+        'INTERNAL_PORT'
+      );
       if (iteration === 0) {
+        await compare(url, 'before');
         await checkReads(url, webAccount, check, report);
+        verifyRestart = await exercise(url, s2, db, report, check);
+        await compare(url, 'after');
         await db.query('DELETE FROM internal_fixture.dandorak_item WHERE id=91');
         const price = signed(
           webAccount,
@@ -93,6 +152,7 @@ export async function isolation(fixture, temp, api, web, credentials, report) {
         await check();
         report.phase = 'isolation';
       }
+      if (iteration === 1) await verifyRestart(url);
       async function read(subject, credential) {
         const stamp = String(Date.now()),
           nonce = token();
@@ -124,7 +184,7 @@ export async function isolation(fixture, temp, api, web, credentials, report) {
     }
     await check();
     const [rows] = await db.query(
-      "SELECT COUNT(*) AS total FROM information_schema.processlist WHERE user='observer'"
+      "SELECT COUNT(*) AS total FROM information_schema.processlist WHERE user in ('observer','writer')"
     );
     assert.equal(rows[0].total, 0);
   }

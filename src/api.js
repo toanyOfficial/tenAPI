@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import { normalize, queryMenu } from './menu.js';
 
 // A local reverse proxy can also connect over loopback. Reject forwarded requests.
-function directLocalRequest(req) {
+export function directLocalRequest(req) {
   const peer = req.socket.remoteAddress;
   return (peer === '127.0.0.1' || peer === '::1' || peer === '::ffff:127.0.0.1') &&
     /^(localhost|127[.]0[.]0[.]1|\[::1\])(:[0-9]+)?$/i.test(req.headers.host ?? '') &&

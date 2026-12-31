@@ -11,6 +11,7 @@ const unit = async () =>
     [
       '--test',
       'test/api.test.js',
+      'test/console.test.js',
       'test/s0/*.test.js',
       'test/s1/*.test.js',
       'test/s2/*.test.js',

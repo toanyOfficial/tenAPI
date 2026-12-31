@@ -7,8 +7,9 @@
     "node": ">=24"
   },
   "scripts": {
+    "console:local": "node --env-file-if-exists=.env src/console.js",
     "start": "node --env-file-if-exists=.env src/main.js",
-    "test": "node --test test/api.test.js",
+    "test": "node --test test/api.test.js test/console.test.js",
     "test:mysql": "node --test test/mysql.test.js",
     "verify:contracts": "node verification/run.js contracts",
     "verify:dandorak-official": "node verification/run.js official",

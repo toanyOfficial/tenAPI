@@ -1,3 +1,4 @@
+import { pushRoutes, checkScopes } from './push/routes.js';
 import { resources } from './resources/routes.js';
 import { Problem } from './resources/input.js';
 import { reads } from './routes.js';
@@ -48,7 +49,7 @@ function authenticate(services, seen, req, now, body, route) {
   return { role: one('x-role'), service, tenant, subject, scopes: client.scopes };
 }
 
-export function createInternal(clients, lookup, read, handleResource) {
+export function createInternal(clients, lookup, read, handleResource, handlePush) {
   const services = new Map();
   const secrets = new Set();
   if (!Array.isArray(clients) || !clients.length) throw Error('Missing internal clients');
@@ -61,12 +62,13 @@ export function createInternal(clients, lookup, read, handleResource) {
       !Array.isArray(scopes) ||
       !scopes.every(
         (s) =>
-          [...routes, ...reads, ...resources].some((r) => r.scope === s) ||
-          ['order:all', 'regular:all', 'regular:manager'].includes(s)
+          [...routes, ...reads, ...resources, ...pushRoutes].some((r) => r.scope === s) ||
+          ['subscription:admin', 'order:all', 'regular:all', 'regular:manager'].includes(s)
       )
     ) {
       throw Error('Invalid internal client');
     }
+    checkScopes(scopes);
     for (const value of [token, signingKey]) {
       if (!validKey(value) || secrets.has(value)) throw Error('Invalid internal secret');
       secrets.add(value);
@@ -74,7 +76,7 @@ export function createInternal(clients, lookup, read, handleResource) {
     if (
       scopes.some((s) => s.endsWith(':write')) &&
       (!scopes.includes('operation:read') ||
-        scopes.some((s) => !s.endsWith(':write') && s !== 'operation:read'))
+        scopes.some((s) => !s.endsWith(':write') && s !== 'operation:read' && s !== 'subscription:admin'))
     )
       throw Error('Dedicated writer required');
     if (scopes.some((scope) => scope !== 'operation:read')) {
@@ -99,6 +101,7 @@ export function createInternal(clients, lookup, read, handleResource) {
     const [path, search] = req.url.split('?');
     const route =
       routes.find((r) => req.method === r.method && r.path.test(req.url)) ||
+      (handlePush && pushRoutes.find((r) => req.method === r.method && r.path.test(path))) ||
       (handleResource && resources.find((r) => req.method === r.method && r.path.test(path))) ||
       (read && reads.find((r) => req.method === r.method && r.path.test(path)));
     if (!route) return fail(404, 'NOT_FOUND');
@@ -134,9 +137,10 @@ export function createInternal(clients, lookup, read, handleResource) {
             throw new InputError();
           }
         }
-        if (resources.includes(route)) {
+        if (resources.includes(route) || pushRoutes.includes(route)) {
+          const handler = pushRoutes.includes(route) ? handlePush : handleResource;
           const key = req.headers['idempotency-key'];
-          const result = await handleResource(route, actor, path, raw, key);
+          const result = await handler(route, actor, path, raw, key);
           if (result.status === 202) res.setHeader('Location', '/v1/operations/' + key);
           return send(result.status, { data: result.data });
         }

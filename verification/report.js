@@ -37,7 +37,9 @@ export function writeReport(report) {
               r.s1_after +
               ' after, ' +
               r.s2Routes +
-              ' S2 routes'
+              ' S2 routes, ' +
+              r.s3.routes +
+              ' S3 routes'
             : r.status === 'PASS'
               ? 'executed'
               : '—')) +

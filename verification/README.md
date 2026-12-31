@@ -87,3 +87,30 @@ S2 조회는 S1과 같은 GET 서명이다. 변경은 별도 서비스로 분리
 기본적으로 저장은 비활성이다. 내부 조회 계정과 다른 INTERNAL_WRITE_DB_USER, INTERNAL_WRITE_DB_PASSWORD, INTERNAL_WRITE_POOL_LIMIT 및 INTERNAL_WRITE_ENABLED=true가 있어야 한다. 이름 잠금은 단일 MySQL 서버 범위이므로 다중 쓰기 서버에서는 사용하지 않는다. 기존 INTERNAL_DB_NAME과 같은 DB에서 대상 업무 테이블의 필요한 DML, 접수 테이블의 조회·추가·수정만 허용한다. 처리 기록은 서비스·테넌트·주체·키가 유일해야 한다. 키와 정규화된 대상·본문이 충돌하면 409다. 처리 중이면 202와 조회 위치를 반환한다. 업무 실패 시 저장점을 되돌린 후 실패 상태를 확정한다. 완료 결과는 업무 변경과 함께 커밋한다. 커밋 여부가 불명확하면 연결을 폐기하고 자동 재시도하지 않는다.
 
 운영 DDL은 포함하지 않는다. 원가 테이블은 web 검증용 정의를 참고한 합성 구조이며 실제 숫자 자릿수와 제약 확인이 필요하다. 운영 적용 전 테이블·인덱스·시간대, 접수 기록의 보존·삭제 권한, 계정별 연결 예산, 기존 직접 쓰기 중단 순서를 확인한다. 임대가 끝난 PENDING도 재실행하지 않는다. 담당자가 접수 행 잠금과 업무 커밋 증적을 대조하기 전까지 보류한다. 롤백 시 신규 쓰기를 먼저 막고 진행 중 요청과 완료 내역을 대조한 후 기존 경로를 재개한다.
+
+## S3 푸시와 문자 대상 조회
+
+[전환 계획](../docs/dandorak_web-api-migration-plan.md) S3, DEC-003·008, V18·20. [web e8514ac](https://github.com/toanyOfficial/dandorak_web/tree/e8514ac690669735aac873118148dc70fcc13a8f)의 batches 및 lib를 기준으로 한다. npm run verify:s3는 기존 S0–S2 검증과 S3 HTTP·MySQL 검증을 같은 격리 환경에서 수행한다. PR 기본 검사는 verify:contracts다. 실제 전송, 운영 부하, 웹 워커 교체는 포함하지 않는다.
+
+### 권한과 운영 조건
+
+- 기본 비활성. 내부 서버에서만 INTERNAL_PUSH_ENABLED=true와 INTERNAL_PUSH_DB_USER, INTERNAL_PUSH_DB_PASSWORD, INTERNAL_PUSH_POOL_LIMIT(1–10)을 설정한다. 읽기·S2 쓰기 계정과 다른 전용 계정이 필요하다. DB 총량과 official 여유분 확인 전 활성화 금지. S2 영수증 테이블과 기존 푸시 스키마를 사전 확인한다. SELECT는 필요한 주문·품목·배치·카테고리·결제요청·입금·장부·견적·푸시·영수증에 한정한다. INSERT/UPDATE는 push_jobs, push_subscriptions, tenapi_operation_receipts, INSERT는 push_message_logs에만 준다. 주문과 결제에는 쓰기 권한이 없다.
+- S1 서명 규칙에 따라 모든 POST·PUT 본문 해시를 포함한다. W060·065·068은 W번호:read, 그 외는 W번호:write 및 operation:read, 서명한 Idempotency-Key 필수. 읽기와 쓰기, 서로 다른 역할은 각각 별도 서비스 자격을 쓴다. W061과 W063은 동일 서비스·테넌트·워커 주체를 사용한다. GET 외에는 JSON, 빈 입력은 {}다.
+- 인증된 web 서버가 로그인과 기기 소유를 확인하고 서명한다. 구독에서는 X-Subject에 정규화한 사용자 전화번호를 사용한다. 영수증 subject_id도 개인정보로 취급해 접근과 보존 기간을 제한한다. 관리자 전용 서비스에만 subscription:admin 추가. URL·헤더·본문·대상·발송 자료는 로그에 남기지 않는다.
+
+|ID와 역할|요청과 결과|
+|---|---|
+|W060 worker|POST /v1/push/diagnostics. orderId 선택. KST 오프셋과 규칙 15종 설정·주문 미리보기. 소스 연결과 공급자 자격 검사는 web에 둔다.|
+|W061 worker|POST /v1/push/claims. limit 1–25. jobs 각각 id, attempt, 메시지, targets(id, fcmToken, tokenHash). 토큰은 최초 성공 응답에만 포함한다. 작업당 128개 초과는 결과 요청 크기 보호를 위해 전체 선점을 취소한다. 전환 전에 최대 대상 수와 32KiB 한도를 대조한다.|
+|W062 worker|POST /v1/push/expirations. 30분 초과 LOCKED를 FAILED 처리하고 expired 반환. 자동 재등록하지 않는다.|
+|W063 worker|POST /v1/push/claims/{id}/results. attempt 및 최초 순서대로 results 각 id·tokenHash·status(SENT, FAILED, EXPIRED), 선택 httpStatus·code. 발송 전 취소는 cancelled=true와 id·tokenHash만 사용한다. 소유자·시도·임대·대상 전체를 검증해 로그, 만료, 종료를 함께 커밋한다. 토큰 변경 후 과거 만료 결과는 새 토큰에 적용하지 않는다.|
+|W064 event|POST /v1/push/events. 업무 커밋 후 event와 referenceId를 보낸다. ORDER_CREATED, ORDER_CANCELLED, ORDER_UPDATED(menuQuantityChanged), DRIVER_ASSIGNED(before)는 주문 ID, PAYMENT_COMPLETED(completion은 payment 또는 tax)는 결제 요청 ID, LEDGER_UPDATED와 QUOTE_UPDATED는 각 자료 ID. 규칙별 created와 미등록 사유를 반환한다. 주문 변경과 배차에는 매번 현재 시각을 생성하던 방식 대신 원 이벤트의 고정 요청 키를 사용한다. 업무별 발행자는 하나만 유지한다. 향후 주문 전환 시 같은 거래에 발행 참조를 기록하고 커밋 이후 전달한다.|
+|W065 customer|GET /v1/me/subscription?deviceFingerprint=… 선택 tokenHash는 토큰의 SHA-256 소문자 16진수. 소유 불일치 시 관리자 여부와 마지막 사용자 유형을 숨긴다.|
+|W066 customer|PUT /v1/me/subscription. deviceFingerprint, fcmToken, userType(CUSTOMER·REGULAR_CUSTOMER 또는 별도 관리자 자격 ADMIN·SUPER_ADMIN), 선택 browser·platform·locale·userAgent. 기기 이전과 중복 해제를 직렬화한다. 관리자 기기의 토큰 교체는 관리자 인증을 다시 요구한다.|
+|W067 worker|POST /v1/push/scheduled-runs. 서버 DB 시각으로 임박·11시30분 결제, 14시 입금, 15시 익일 주문과 위약금 알림을 계산한다. 업무별 targets·created·errors를 반환한다. 개별 렌더링 오류는 집계하고 DB 장애는 일괄 롤백한다.|
+|W068 sms|POST /v1/messages/audiences. deliveryDate(YYYY-MM-DD), testMode(boolean). 저장일 기준 취소 제외, 최신 ID 순, 시험은 첫 주문만, 카테고리 1–9 중복 배치 유지. header·details는 시험에서도 민감하다. 시험 수신처 강제는 web 책임이다.|
+
+### 전환 전 확인
+
+- W125로 처리 상태를 조회한다. 같은 키와 같은 본문으로만 재조회한다. W061 재조회는 claimed와 replayed만 돌려준다. 선점 후 응답 유실·외부 전송 결과 불명·임대 만료·409는 공급자와 작업 증적 대조 전 다시 발송하지 않는다. 워커는 외부 전송 직전 임대 여유와 대상 유효성을 확인하고 장시간 대기한 작업은 보내지 않는다. HTTP와 외부 발송 사이에 기기 변경이 발생할 수 있어 최종 전송 보장은 별도 현장 검증이 필요하다.
+- M-5·6에서 시험 수신처, 관리자 재인증, 기기 교체, KST 경계, 문자 대상 및 단일 워커를 확인한다. 기존 워커 정지와 임대 정리 후 한 실행기만 가동한다. 롤백 시 예약을 먼저 중단하고 미확정 건을 대조한 다음 이전 실행기만 복원한다. W124는 비활성이다. S4 W126 전까지 현장 카드 자동 완료는 기존 실행기가 푸시 후 한 번만 담당한다. 이 PR은 소비자·운영 설정·DB 스키마를 변경하지 않는다.

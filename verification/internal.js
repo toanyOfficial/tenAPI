@@ -1,3 +1,4 @@
+import { pushAccounts, exercisePush, seedPush } from './s3/mysql.js';
 import { reference } from './s2/compatibility.js';
 import { accounts } from './s2/client.js';
 import { exercise } from './s2/mysql.js';
@@ -81,13 +82,25 @@ export async function isolation(fixture, temp, api, web, credentials, report) {
   ]) {
     await db.query('GRANT INSERT,UPDATE,DELETE ON internal_fixture.' + table + " TO 'writer'@'%'");
   }
+  report.phase = 'seed-s3';
+  const s3 = pushAccounts(token);
+  const pushPassword = token();
+  await seedPush(db);
+  await db.query("CREATE USER 'push'@'%' IDENTIFIED BY ?", [pushPassword]);
+  await db.query("GRANT SELECT ON internal_fixture.* TO 'push'@'%'");
+  for (const table of ['push_jobs', 'push_subscriptions', 'push_message_logs', 'tenapi_operation_receipts'])
+    await db.query('GRANT INSERT,UPDATE ON internal_fixture.' + table + " TO 'push'@'%'");
   const candidate = {
+    INTERNAL_PUSH_ENABLED: 'true',
+    INTERNAL_PUSH_DB_USER: 'push',
+    INTERNAL_PUSH_DB_PASSWORD: pushPassword,
+    INTERNAL_PUSH_POOL_LIMIT: '4',
     ...env,
     INTERNAL_WRITE_ENABLED: 'true',
     INTERNAL_WRITE_POOL_LIMIT: '3',
     INTERNAL_WRITE_DB_USER: 'writer',
     INTERNAL_WRITE_DB_PASSWORD: writerPassword,
-    INTERNAL_CLIENTS: JSON.stringify([account, webAccount, ...s2])
+    INTERNAL_CLIENTS: JSON.stringify([account, webAccount, ...s2, ...s3])
   };
   const check = async () => {
     const res = await fetch(api + '/health/db', {
@@ -101,7 +114,7 @@ export async function isolation(fixture, temp, api, web, credentials, report) {
     assert.equal((await menu.json()).items.length, 7);
   };
   report.phase = 'inverse-auth';
-  for (const client of [account, ...s2])
+  for (const client of [account, ...s2, ...s3])
     for (const path of ['/health/db', '/v1/menu/query']) {
       const menu = path === '/v1/menu/query';
       const response = await fetch(api + path, {
@@ -138,6 +151,7 @@ export async function isolation(fixture, temp, api, web, credentials, report) {
       if (iteration === 0) {
         await compare(url, 'before');
         await checkReads(url, webAccount, check, report);
+        await exercisePush(url, s3, db, report, check, s2);
         verifyRestart = await exercise(url, s2, db, report, check);
         await compare(url, 'after');
         await db.query('DELETE FROM internal_fixture.dandorak_item WHERE id=91');
@@ -184,7 +198,7 @@ export async function isolation(fixture, temp, api, web, credentials, report) {
     }
     await check();
     const [rows] = await db.query(
-      "SELECT COUNT(*) AS total FROM information_schema.processlist WHERE user in ('observer','writer')"
+      "SELECT COUNT(*) AS total FROM information_schema.processlist WHERE user in ('observer','writer','push')"
     );
     assert.equal(rows[0].total, 0);
   }

@@ -1,11 +1,13 @@
 import { randomUUID, createHmac, createHash } from 'node:crypto';
+import { pushRoutes } from '../../src/internal/push/routes.js';
 import { resources } from '../../src/internal/resources/routes.js';
 export function request(account, n, raw = {}, id = 1, key = randomUUID(), subject = 'owner') {
-  const route = resources.find((r) => r.id === 'W0' + n);
+  const route = [...resources, ...pushRoutes].find((r) => r.id === 'W0' + n);
   const path = route.template.replace('{date}', '2026-11-01').replace('{id}', id);
+  const hasBody = route.write || route.method === 'POST';
   const query = new URLSearchParams(raw);
-  const url = path + (!route.write && query.size ? '?' + query : '');
-  const body = route.write ? JSON.stringify(raw) : undefined;
+  const url = path + (!hasBody && query.size ? '?' + query : '');
+  const body = hasBody ? JSON.stringify(raw) : undefined;
   const stamp = String(Date.now()),
     nonce = randomUUID();
   const fields = [
@@ -19,7 +21,8 @@ export function request(account, n, raw = {}, id = 1, key = randomUUID(), subjec
     nonce,
     route.role
   ];
-  if (route.write) fields.push(key, createHash('sha256').update(body).digest('hex'));
+  if (route.write) fields.push(key);
+  if (hasBody) fields.push(createHash('sha256').update(body).digest('hex'));
   const signature = createHmac('sha256', Buffer.from(account.signingKey, 'hex'))
     .update(fields.join('\n'))
     .digest('hex');
@@ -37,7 +40,8 @@ export function request(account, n, raw = {}, id = 1, key = randomUUID(), subjec
         'x-timestamp': stamp,
         'x-nonce': nonce,
         'x-signature': signature,
-        ...(route.write ? { 'content-type': 'application/json', 'idempotency-key': key } : {})
+        ...(hasBody ? { 'content-type': 'application/json' } : {}),
+        ...(route.write ? { 'idempotency-key': key } : {})
       },
       signal: AbortSignal.timeout(8000)
     }

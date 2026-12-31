@@ -1,0 +1,403 @@
+openapi: 3.1.0
+info:
+  title: tenAPI · dandorak_official
+  version: 1.1.0
+  description: 같은 호스트에서 루프백으로 직접 호출한다. 외부 Host 및 프록시 전달 헤더를 거부한다.
+servers:
+- url: http://127.0.0.1:{port}
+  variables:
+    port:
+      default: '3000'
+      description: 예시 포트. 실제 tenAPI 설정값으로 교체한다.
+paths:
+  /v1/menu/query:
+    post:
+      operationId: queryPublicMenu
+      summary: 공개 메뉴 통합 조회
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MenuQuery'
+            example:
+              imageIds:
+              - 101
+              - 102
+              - 103
+              categories:
+              - 7
+              minPrice: 12000
+              maxPrice: 20000
+              sort: category
+      responses:
+        '200':
+          description: 필터 적용 전 카테고리 집계와 필터 적용 후 상품 목록
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Menu'
+              example:
+                filters:
+                  categories:
+                  - 7
+                  minPrice: 12000
+                  maxPrice: 20000
+                  sort: category
+                categories:
+                - id: 1
+                  name: 기본
+                  remark: null
+                  minPrice: 9000
+                  maxPrice: 9000
+                - id: 7
+                  name: 특선
+                  remark: 추천
+                  minPrice: 10000
+                  maxPrice: 15000
+                items:
+                - id: 101
+                  categoryId: 7
+                  shortName: 불고기
+                  longName: 소불고기 도시락
+                  mainDish: 소불고기
+                  price: 15000
+                  includedItems:
+                  - id: 201
+                    name: 계란말이
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  ok:
+                    const: false
+                  code:
+                    const: INVALID_REQUEST
+                  message:
+                    const: Invalid request
+                required:
+                - ok
+                - code
+                - message
+              example:
+                ok: false
+                code: INVALID_REQUEST
+                message: Invalid request
+        '403':
+          description: Local requests only
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  ok:
+                    const: false
+                  code:
+                    const: LOCAL_ONLY
+                  message:
+                    const: Local requests only
+                required:
+                - ok
+                - code
+                - message
+              example:
+                ok: false
+                code: LOCAL_ONLY
+                message: Local requests only
+        '415':
+          description: Expected application/json
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  ok:
+                    const: false
+                  code:
+                    const: UNSUPPORTED_MEDIA_TYPE
+                  message:
+                    const: Expected application/json
+                required:
+                - ok
+                - code
+                - message
+              example:
+                ok: false
+                code: UNSUPPORTED_MEDIA_TYPE
+                message: Expected application/json
+        '500':
+          description: Menu query failed
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  ok:
+                    const: false
+                  code:
+                    const: MENU_QUERY_FAILED
+                  message:
+                    const: Menu query failed
+                required:
+                - ok
+                - code
+                - message
+              example:
+                ok: false
+                code: MENU_QUERY_FAILED
+                message: Menu query failed
+        '503':
+          description: Database unavailable
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  ok:
+                    const: false
+                  code:
+                    const: DB_UNAVAILABLE
+                  message:
+                    const: Database unavailable
+                required:
+                - ok
+                - code
+                - message
+              example:
+                ok: false
+                code: DB_UNAVAILABLE
+                message: Database unavailable
+  /health/db:
+    get:
+      operationId: checkDatabase
+      summary: 내부 MySQL ping
+      responses:
+        '200':
+          description: 연결 성공
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  ok:
+                    const: true
+                required:
+                - ok
+              example:
+                ok: true
+        '403':
+          description: Local requests only
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  ok:
+                    const: false
+                  code:
+                    const: LOCAL_ONLY
+                  message:
+                    const: Local requests only
+                required:
+                - ok
+                - code
+                - message
+              example:
+                ok: false
+                code: LOCAL_ONLY
+                message: Local requests only
+        '503':
+          description: 연결 실패
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  ok:
+                    const: false
+                required:
+                - ok
+              example:
+                ok: false
+components:
+  schemas:
+    MenuQuery:
+      type: object
+      additionalProperties: false
+      properties:
+        imageIds:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+        categories:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+            maximum: 9
+          default: []
+        minPrice:
+          type: number
+          default: 9000
+        maxPrice:
+          type: number
+          default: 50000
+        sort:
+          type: string
+          enum:
+          - category
+          - price_asc
+          - price_desc
+          default: category
+      required:
+      - imageIds
+      description: 웹 서버가 시작 시 수집한 imageIds를 전달한다. 빈 목록이면 상품 0건. 가격은 반올림 후 9000~100000으로
+        제한하고 역순이면 교환한다.
+    Filters:
+      type: object
+      additionalProperties: false
+      properties:
+        categories:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+            maximum: 9
+          uniqueItems: true
+        minPrice:
+          type: integer
+          minimum: 9000
+          maximum: 100000
+        maxPrice:
+          type: integer
+          minimum: 9000
+          maximum: 100000
+        sort:
+          type: string
+          enum:
+          - category
+          - price_asc
+          - price_desc
+      required:
+      - categories
+      - minPrice
+      - maxPrice
+      - sort
+    Category:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: integer
+          minimum: 1
+          maximum: 9
+        name:
+          type: string
+          maxLength: 6
+        remark:
+          type:
+          - string
+          - 'null'
+          maxLength: 25
+        minPrice:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+          maximum: 8388607
+        maxPrice:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+          maximum: 8388607
+      required:
+      - id
+      - name
+      - remark
+      - minPrice
+      - maxPrice
+      description: 요청 필터 적용 전 이미지가 있는 상품의 음수가 아닌 가격을 집계한다. 대상이 없으면 두 가격 모두 null이다.
+    IncludedItem:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        name:
+          type: string
+          minLength: 1
+          maxLength: 8
+      required:
+      - id
+      - name
+    Item:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        categoryId:
+          type: integer
+          minimum: 1
+          maximum: 9
+        shortName:
+          type: string
+          maxLength: 8
+        longName:
+          type: string
+          maxLength: 20
+        mainDish:
+          type: string
+          maxLength: 40
+        price:
+          type: integer
+          minimum: 9000
+          maximum: 100000
+        includedItems:
+          type: array
+          items:
+            $ref: '#/components/schemas/IncludedItem'
+      required:
+      - id
+      - categoryId
+      - shortName
+      - longName
+      - mainDish
+      - price
+      - includedItems
+    Menu:
+      type: object
+      additionalProperties: false
+      properties:
+        filters:
+          $ref: '#/components/schemas/Filters'
+        categories:
+          type: array
+          items:
+            $ref: '#/components/schemas/Category'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Item'
+      required:
+      - filters
+      - categories
+      - items

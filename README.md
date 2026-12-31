@@ -1,40 +1,44 @@
 # tenAPI
 
-단도락 DB 접근과 데이터 처리 규칙을 중앙화하는 NestJS/Express 모듈형 API입니다. 개발 기준은 `DANDORAK_API_DEVELOPMENT_SPEC_v2.xlsx`의 **HTTP API 118개·내부 작업 8개**입니다. 기존 PR #3의 MySQL 매핑과 계산 규칙을 보존하고 후속 API를 구현했습니다.
+[dandorak_official API v1.1](docs/dandorak_official-api.md) · [OpenAPI](docs/dandorak_official.openapi.yaml) · [DB 스키마](스키마.md)
 
-UI, 채널별 승인·접수 가능 시간 판단, 이미지 파일, 문자/FCM 발송, 주소 검색, 네이버 수집, AI 분석은 호출 프로젝트가 담당합니다. 식재료·레시피 API 17개는 제외했습니다. 기존 웹 소스·운영 DB·운영 배포는 변경하지 않았습니다.
+Node.js 24와 MySQL 9.4를 기준으로 한다. 서비스는 127.0.0.1에만 바인딩하며 별도 빌드나 스키마 변경 없이 실행한다.
 
-## 개발 및 실행
-
-Node **24.22.3**, npm **11.19.1** (`.nvmrc`, `.node-version`, package.json 참조).
+## 실행
 
 ```sh
-npm ci --include=dev
+npm ci
 cp .env.example .env
-npm run typecheck
-npm test
-npm run test:mysql
-npm run build
-PORT=3900 npm start
+# 아래 설정을 채운 뒤 실행
+npm start
 ```
 
-`test:mysql`만 로컬 Docker의 격리 MySQL **9.4.0**을 생성·삭제합니다. 제공 DDL과 합성 데이터로 검증하며 운영 접속 정보를 받지 않습니다. Docker는 개발 검증 도구이며 운영 실행 계층의 필수 구성은 아닙니다.
+- PORT 기본값은 3000이다. DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD를 지정한다. 계정에는 dandorak_category, dandorak_item_position, dandorak_item 세 테이블의 SELECT만 부여한다.
+- 같은 호스트의 MySQL에는 DB_SOCKET으로 Unix 소켓 경로를 지정할 수 있다. 로컬 TCP로 caching_sha2_password 인증을 사용할 때는 DB_PUBLIC_KEY_FILE에 신뢰할 수 있는 MySQL 서버 공개 키 PEM 경로를 지정한다. 공개 키는 DB 연결 전체를 암호화하지 않으므로 이 구성은 로컬 통신용이다.
+- 같은 서버의 모든 로컬 프로세스가 두 경로를 호출할 수 있다. 외부 프록시나 포트 포워딩으로 tenAPI를 공개하지 않는다. DB 계정 정보가 있는 .env는 서비스 계정만 읽도록 한다.
 
-`npm run build`는 DB·비밀 없이 `dist/main.js` 및 문서 양식 자산을 생성합니다. `npm start`는 `node dist/main.js`를 실행합니다. 운영 환경에서 빌드하려면 devDependencies를 포함해 설치합니다. PORT와 NODE_ENV는 실행 명령/systemd에서 지정합니다. listen은 `127.0.0.1` 고정이며 HOST/HOSTNAME은 무시합니다. `.env`는 DB·카드 설정과 테스트 화면 관리자 설정을 읽습니다.
+## 로컬 API 테스트 콘솔
 
-## 브라우저 테스트 화면
+공식 서버가 실행 중인 컴퓨터에서 별도 터미널로 `npm run console:local`을 실행하고 [테스트 콘솔](http://127.0.0.1:3901/console)을 연다. 메뉴 조회와 DB 상태 확인을 지원한다. [이미지 ID 설정 및 사용법](docs/console.md)을 참고한다.
 
-로컬에서 바로 시험하려면 의존성 설치 후 `npm run console:local`을 실행하세요. [테스트 콘솔](http://127.0.0.1:3900/console)에 터미널의 임시 계정으로 로그인한 뒤 **예시 입력 → 요청 미리보기 → 요청 보내기**를 눌러 보세요. 이 명령은 DB를 비활성화하므로 DB가 필요한 API는 503을 반환합니다.
+## 호출
 
-브라우저로 첫 주소(`/`)에 접속하면 `/console` 로그인 화면으로 이동합니다. 단일 관리자 로그인 후 API 선택·입력·실행·응답 확인을 할 수 있습니다. ADMIN_ID/ADMIN_PASSWORD/SESSION_SECRET 설정과 HTTPS 연결 방법은 [테스트 화면 안내](docs/console.md)를 참고하세요. 기존 내부 API는 localhost 전용이며, 외부 브라우저에는 화면 경로만 연결합니다.
+호출 프로젝트에는 TEN_API_URL만 설정한다. 운영 포트가 3900이면 `TEN_API_URL=http://127.0.0.1:3900`을 사용한다. 아래 예시는 기본 포트 3000 기준이다. 호출 시 외부 요청 헤더를 전달하지 않는다.
 
-## API와 검증
+```sh
+curl -sS http://127.0.0.1:3000/health/db
+curl -sS http://127.0.0.1:3000/v1/menu/query \
+  -H 'Content-Type: application/json' \
+  --data '{"imageIds":[101,102,103],"categories":[7]}'
+```
 
-- [OpenAPI 3.1](docs/openapi.json): `npm run openapi`로 재생성. 모든 업무 경로는 `/api/v1/dandorak` 아래입니다.
-- [구현·검증 추적표](docs/dandorak-coverage.md): 실제 DB HTTP 검증에 근거한 API별 상태.
-- [데이터·업무 계약](docs/contracts.md), [localhost 내부 호출과 Next.js 예시](docs/internal-api.md), [검증 결과](docs/validation.md).
-- [자동 배포 실행 조건·이전·rollback](docs/operations.md).
+메뉴 요청 본문은 최대 1 MiB이며 초과 시 400을 반환한다. 웹 서버가 시작할 때 수집한 이미지 ID 목록을 보내야 한다. 브라우저 입력으로 이 목록을 덮어쓰지 않는다. 이미지가 없으면 빈 배열을 보낸다. 웹의 기존 GET /api/menu 변환 규칙은 명세 2절을 따른다.
 
-DB 연결/필요 스키마가 준비되면 `/`와 `/health/ready`는 200, 준비되지 않으면 503입니다. `/health/live`는 DB 장애와 독립적으로 200을 반환합니다. 기본 `.env.example`은 DB 비활성이라 ready/root가 503입니다. 서버 간 비밀키나 프로젝트별 API 접근 목록은 필요하지 않습니다.
+## 검증
 
-같은 호스트의 호출 프로젝트를 신뢰하는 내부 API입니다. 사용자 로그인·역할 확인은 호출 웹 서버가 담당하며 사용자 메타데이터는 서명되지 않은 주장입니다. 업무 API의 외부/Codex 직접 접근은 후속 개발입니다. 운영 웹 변경·운영 DB 접속·배포·PR 병합은 수행하지 않습니다.
+- `npm test`는 DB 없이 실제 HTTP 요청으로 로컬 접근 제한, 입력값, 장애 응답과 연결 반환을 확인한다.
+- `npm run test:mysql`은 Docker에서 mysql:9.4.0을 임시로 실행한다. 스키마.md에서 세 테이블을 추출하고 합성 데이터로 두 API를 호출한 뒤 컨테이너를 종료한다. 운영용 .env는 읽지 않는다.
+
+## 단계별 호환성 검증
+
+[공식 홈페이지 회귀 검사와 내부 API 격리 시험](verification/README.md) · [전환 계획](docs/dandorak_web-api-migration-plan.md)

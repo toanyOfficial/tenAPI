@@ -63,7 +63,7 @@ async function fetchDistrictPolicy(province, district, executor = db) {
         district in (${valuesForIn(districtCandidates)})
         or replace(district, ' ', '') = ${normalizedDistrict.replace(/\s+/g, '')}
       )
-    
+
   `);
   const rows = toRows(result);
   const row =

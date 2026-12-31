@@ -79,11 +79,12 @@ export function createInternal(clients, lookup, read) {
   return createServer({ headersTimeout: 5000, requestTimeout: 8000 }, async (req, res) => {
     const requestId = randomUUID();
     function send(status, body) {
+      const json = JSON.stringify(body);
       res.writeHead(status, {
         'Content-Type': 'application/json; charset=utf-8',
         'Cache-Control': 'no-store'
       });
-      res.end(JSON.stringify(body));
+      res.end(json);
     }
     const fail = (status, code) => send(status, { error: { code, message: code, requestId } });
     const [path, search] = req.url.split('?');
@@ -137,7 +138,7 @@ export function createInternal(clients, lookup, read) {
       if (error instanceof InputError)
         return fail(
           error.status,
-          { 400: 'INVALID_REQUEST', 403: 'FORBIDDEN', 404: 'NOT_FOUND' }[error.status]
+          { 400: 'INVALID_REQUEST', 403: 'FORBIDDEN', 404: 'NOT_FOUND', 429: 'BUSY' }[error.status]
         );
       fail(503, 'DB_UNAVAILABLE');
     }

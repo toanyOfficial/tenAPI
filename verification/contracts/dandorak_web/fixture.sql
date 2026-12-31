@@ -292,3 +292,17 @@ INSERT INTO dandorak_order_header(id,phone,order_date,cancel_yn) VALUES
 (8,'01000000001','2026-11-01 00:00:00',0),(9,'01000000001','2026-11-01 00:00:00',0),
 (10,'01000000001','2026-11-01 00:00:00',0),(11,'01000000001','2026-11-01 14:59:59',0),
 (12,'01000000001','2026-11-01 15:00:00',0),(13,'01000000001','2026-11-01 00:00:00',1);
+INSERT INTO dandorak_category(id,name) VALUES(7,'extra');
+INSERT INTO dandorak_item_position(seq,category_id,item_id) VALUES(4,7,1);
+INSERT INTO dandorak_client(id,phone,title,manager_phone,category_set) VALUES(2,'01000000002','second','0000','[7]');
+INSERT INTO dandorak_order_header(id,phone,order_date,cancel_yn) VALUES
+(20,'0000','2026-01-31 14:59:59',0),(21,'0000','2026-01-31 15:00:00',0),
+(22,'0000','2026-01-31 14:00:00',1),
+(23,'01000000002','2026-02-28 15:00:00',0),(24,'01000000002','2026-03-02 00:00:00',0),
+(25,'01000000002','2026-03-31 14:59:59',0),(26,'01000000002','2026-03-31 15:00:00',0),
+(27,'01000000002','2026-03-15 00:00:00',1);
+INSERT INTO dandorak_order_detail(header_id,item_id,menu_name,unit_price,quantity) VALUES
+(20,1,'old',0,1),(20,1,'new',NULL,2),(20,999,'missing',7500,2),
+(21,1,'new',4500,2),(22,1,'excluded',999,1),
+(23,119,'배송',10000,2),(23,119,'수거',5000,1),(24,119,'배송',15000,1),
+(25,3,' 운송비 ',10000,1),(25,1,'일반',20000,116),(26,1,'next',1,1),(27,1,'cancelled',1,1);

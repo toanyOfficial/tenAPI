@@ -21,7 +21,7 @@ async function readCurrentMenu(executor = db, options) {
     LEFT JOIN dandorak_item_client a ON a.id_item_dandorak = i.id
     ${filter}
     ORDER BY i.id, c.id, a.id
-    
+
   `)
   );
   const items = new Map();

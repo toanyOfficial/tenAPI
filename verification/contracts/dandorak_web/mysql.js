@@ -58,5 +58,51 @@ export async function checkReads(base, account, official, report) {
   const charges = await call('W130', inputs[130], 200, '01000000001');
   assert.equal(charges.charges.total, 1000);
   report.webRoutes = Object.keys(results).length;
+  // V26 — KST midnight, duplicate/missing positions, zero and fallback prices.
+  const period = { startDate: '2026-01-31', endDate: '2026-02-01' };
+  const summary = await call('W023', { ...period, axis: 'day' });
+  assert.deepEqual(
+    summary.map((r) => [r.saleDate, Number(r.qty), Number(r.saleAmt)]),
+    [
+      ['2026-01-31', 5, 19000],
+      ['2026-02-01', 2, 9000]
+    ]
+  );
+  const groups = await call('W023', { ...period, axis: 'dayCategory' });
+  assert.deepEqual(
+    groups.map((r) => [Number(r.categoryId), Number(r.saleAmt)]),
+    [
+      [0, 15000],
+      [1, 4000],
+      [1, 9000]
+    ]
+  );
+  const other = await call('W023', { ...period, axis: 'dayItem', itemTypes: 'OTHER' });
+  assert.deepEqual(
+    other.map((r) => r.name),
+    ['missing']
+  );
+  const monthly = await call('W023', {
+    ...period,
+    startDate: '2026-01-01',
+    endDate: '2026-01-01',
+    axis: 'monthItem'
+  });
+  assert.deepEqual(monthly.map((r) => [r.name, Number(r.saleAmt)]).sort(), [
+    ['missing', 15000],
+    ['new', 4000],
+    ['old', 0]
+  ]);
+  // V27 — distinct transport orders, actual amounts, ordinary units.
+  const march = { startMonth: '2026-03', endMonth: '2026-03', clientId: 2, axis: 'settlementItems' };
+  const [lines] = await Promise.all([call('W031', march, 200, '01000000002'), official()]);
+  assert.deepEqual(lines, [
+    { menuName: '일반', quantity: 116, amount: 2320000 },
+    { menuName: '운송비', quantity: 3, amount: 50000 }
+  ]);
+  assert.equal(
+    (await call('W031', { ...march, axis: 'settlement' }, 200, '01000000002'))[0].lineAmount,
+    2370000
+  );
   report.concurrentSalesAxes = 6;
 }

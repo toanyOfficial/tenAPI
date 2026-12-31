@@ -51,7 +51,7 @@ export function validate(route, actor, pathId, raw) {
   const number = (v) => (get && typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : v);
   requireValue(raw && typeof raw === 'object' && !Array.isArray(raw));
   for (const [k, v] of Object.entries(raw)) {
-    requireValue((fields[n] || '').split(' ').includes(k));
+    requireValue(k && fields[n]?.split(' ').includes(k));
     if (['orderIds', 'itemIds', 'clientIds'].includes(k)) {
       const ids = get ? v.split(',').map(number) : v;
       requireValue(Array.isArray(ids) && ids.length > 0 && ids.length <= 200 && ids.every((x) => int(x)));
@@ -95,6 +95,7 @@ export function validate(route, actor, pathId, raw) {
   if (n === 1) requireValue(['customer', 'manager', 'history'].includes(p.purpose));
   if (n === 4) requireValue(p.province?.trim() && p.district?.trim());
   if (n === 5) requireValue(['1', '2'].includes(p.type));
+  if ([7, 8].includes(n) && p.phone !== undefined) requireValue(phone(p.phone.replaceAll('-', '')));
   if (n === 8) requireValue(p.categoryId);
   if (n === 12) {
     requireValue(['date', 'latest', 'history'].includes(p.mode));

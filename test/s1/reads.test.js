@@ -85,3 +85,22 @@ test('signature covers tenant, body and path; scope, validation and replay check
   await send(req, 200);
   await send(req, 401);
 });
+
+test('long reports share one slot and release it on connection failure', async () => {
+  const { reader } = await import('../../src/internal/reads.js');
+  const blocked = Promise.withResolvers();
+  let count = 0;
+  const read = reader({
+    getConnection() {
+      count++;
+      return blocked.promise;
+    }
+  });
+  const first = read({ id: 'W023' });
+  await assert.rejects(read({ id: 'W031' }), { status: 429 });
+  assert.equal(count, 1);
+  blocked.reject(new Error('offline'));
+  await assert.rejects(first, /offline/);
+  await assert.rejects(read({ id: 'W024' }), /offline/);
+  assert.equal(count, 2);
+});

@@ -222,4 +222,17 @@ async function query(id, a, p) {
       throw new InputError(404);
   }
 }
-export const reader = (pool) => (route, actor, input) => snapshot(pool, () => query(route.id, actor, input));
+// Reserve at most one internal connection for long summaries per process.
+export function reader(pool) {
+  let reporting = false;
+  return async (route, actor, input) => {
+    const report = ['W023', 'W024', 'W031'].includes(route.id);
+    if (report && reporting) throw new InputError(429);
+    if (report) reporting = true;
+    try {
+      return await snapshot(pool, () => query(route.id, actor, input));
+    } finally {
+      if (report) reporting = false;
+    }
+  };
+}

@@ -147,7 +147,7 @@ export async function capture(api, web, credentials, schemaPath) {
 export async function screen(web) {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_BIN || '/usr/bin/chromium' });
   try {
-    const page = await browser.newPage();
+    const page = await browser.newPage({ viewport: { width: 1280, height: 3200 } });
     page.setDefaultTimeout(15000);
     let calls = 0;
     await page.route('**/*', (route) => {
@@ -161,22 +161,30 @@ export async function screen(web) {
     await cards.first().waitFor();
     assert.equal(await cards.count(), 7);
     assert.match(await page.locator('#menu-results').innerText(), /식혜/);
-    const snapshot = () => page.locator('#menu-results').innerText();
+    // Lazy images replace visible fallback text asynchronously on each render.
+    const snapshot = async () => {
+      await page.waitForFunction(() => {
+        const photos = [...document.querySelectorAll('#menu-results .menu-photo-placeholder')];
+        return photos.length > 0 && photos.every((photo) => photo.classList.contains('has-menu-photo'));
+      });
+      return page.locator('#menu-results').innerText();
+    };
     const results = [await snapshot()];
     const photo = page.locator('button[data-menu-image-src]').first();
     await photo.click();
     await page.waitForFunction(() => document.querySelector('#menu-image-modal-img').naturalWidth > 0);
     await page.keyboard.press('Escape');
     for (const sort of ['price_desc', 'price_asc']) {
+      const previousCard = await cards.first().elementHandle();
       const [response] = await Promise.all([
         page.waitForResponse((r) => r.url().includes('sort=' + sort)),
         page.locator('input[value="' + sort + '"]').evaluate((el) => el.click())
       ]);
       await response.finished();
-      await page.waitForFunction(
-        (prev) => document.querySelector('#menu-results').innerText !== prev,
-        results.at(-1)
-      );
+      await page.waitForFunction((card) => !card.isConnected, previousCard);
+      await previousCard.dispose();
+      const expected = sort === 'price_desc' ? [1, 3, 3, 4, 9, 1, 2] : [2, 1, 9, 4, 3, 3, 1];
+      assert.deepEqual(await cards.locator('h3').allTextContents(), expected.map((id) => '상품' + id));
       results.push(await snapshot());
     }
     const before = calls;

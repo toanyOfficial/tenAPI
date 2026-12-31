@@ -39,7 +39,7 @@ export async function onsite(c, today) {
   );
   return { task: 'COMPLETE_ONSITE_CARD_PAYMENTS', updated: result.affectedRows, errors: 0 };
 }
-async function mutate(c, tx, n, id, x, a, batchDay) {
+async function mutate(c, tx, n, id, x, a, batchDay, protectMappings) {
   // One database row orders slot recalculation, ID allocation and child writes across instances.
   await one(c, 'SELECT id FROM tenapi_order_gate WHERE id=1 FOR UPDATE');
   if (n === 126) {
@@ -129,6 +129,18 @@ async function mutate(c, tx, n, id, x, a, batchDay) {
     [orderId]
   );
   if ([70, 77, 79].includes(n)) expect(x.version === revision, 'STALE_VERSION', 409);
+  // The shared order gate is still held. A matched quote must be released by finance first.
+  if (protectMappings && (quote || n === 79 || (n === 77 && x.cancelled && !h.cancel_yn))) {
+    const [[mapped]] = await c.execute(
+      `SELECT q.id FROM dandorak_quote_header q
+       WHERE q.order_header_id=? AND (?=0 OR q.id=?)
+       AND (q.status<>'initial' OR EXISTS (
+         SELECT 1 FROM dandorak_payment_order_map m WHERE m.quote_id=q.id
+       )) LIMIT 1`,
+      [orderId, quote ? id : 0, id]
+    );
+    expect(!mapped, 'MAPPING_CONFLICT', 409);
+  }
   const save = async (data) => {
     await c.execute('UPDATE tenapi_order_versions SET revision=revision+1 WHERE order_id=?', [orderId]);
     return { ...data, version: revision + 1 };
@@ -223,7 +235,7 @@ async function mutate(c, tx, n, id, x, a, batchDay) {
   }
   return save({ updated: true });
 }
-export function ordersHandler(pool) {
+export function ordersHandler(pool, protectMappings = false) {
   return async (route, actor, path, raw, key) => {
     const n = Number(route.id.slice(1)),
       id = Number(route.path.exec(path)[1] ?? 0);
@@ -240,7 +252,7 @@ export function ordersHandler(pool) {
       async (c, batchDay) => {
         await c.query("SET SESSION time_zone='+00:00'");
         try {
-          return await bind(c, (tx) => mutate(c, tx, n, id, x, actor, batchDay));
+          return await bind(c, (tx) => mutate(c, tx, n, id, x, actor, batchDay, protectMappings));
         } catch (e) {
           if (
             e instanceof RegularOrderValidationError ||

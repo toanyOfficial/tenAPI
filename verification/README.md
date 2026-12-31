@@ -1,4 +1,4 @@
-# S0–S4 공식 홈페이지 및 내부 API 호환성 검사
+# S0–S5 공식 홈페이지 및 내부 API 호환성 검사
 
 [검증 계획](../docs/dandorak_web-api-verification-plan.md)의 첫 실행 단위다. S0 착수 시 tenAPI main d887504, official main 0c40d95, web main e8514ac 및 refactor/tenapi-db-access d6d4e81은 [분석 기준](../docs/dandorak_web-api-gap-analysis.md)과 같았다. web은 DB223–236을 포함한 236개 매핑을 유지한다. 현장 카드 자동 완료와 매출·정산의 실제 차등 검사는 각각 W126과 W023·031 구현 시 수행한다.
 
@@ -11,7 +11,7 @@ npm ci --ignore-scripts
 npm ci --prefix src/internal --ignore-scripts --legacy-peer-deps
 npm run verify:contracts
 npm ci --prefix verification --ignore-scripts
-OFFICIAL_REPO=../dandorak_official BUN_BIN=bun CHROMIUM_BIN=/usr/bin/chromium npm run verify:s4
+OFFICIAL_REPO=../dandorak_official BUN_BIN=bun CHROMIUM_BIN=/usr/bin/chromium npm run verify:s5
 ```
 
 - verify:contracts는 기존 공급자와 내부 인증·결과 조회·보고 판정을 검사한다. PR 자동 검사 범위다.
@@ -144,3 +144,19 @@ S2 조회는 S1과 같은 GET 서명이다. 변경은 별도 서비스로 분리
 1. [격리 시험 스키마](s4/schema.sql)는 운영 설치 스크립트로 사용하지 않는다. 운영에는 기존 S2 영수증, 주문·결제·설문·가용성 표 및 별도 검토할 tenapi_order_gate(단일 행 id=1), tenapi_order_versions, tenapi_order_events가 필요하다. tenant 하나당 DB 하나를 사용한다. 기존 주문 ID 최댓값과 할당 행을 대조한다. 게이트 행 잠금과 SERIALIZABLE로 쓰기를 직렬화한다. 슬롯, 번호, 분할, 버전과 영수증을 함께 확정한다. 부하와 락 대기를 측정하고 기존 web 및 S5 직접 쓰기와 동시에 열지 않는다.
 2. 알림 참조는 주문과 함께 커밋한다. INTERNAL_ORDER_EVENTS_ENABLED=true는 S3 전용 풀과 주문 풀이 모두 있을 때 별도로 설정한다. 단일 실행자가 미처리 참조를 순서대로 W064에 전달한다. 전송은 S3 워커가 담당한다. 영수증 재사용으로 중복 등록을 방지하며 처리 불명 시 대기한다. 첫 실패가 후속 건을 막을 수 있으므로 미처리 건과 가장 오래된 대기 시간을 감시한다. 오래된 참조는 수신자·주문 상태를 대조한 뒤 재개한다. 기존 알림 발행자를 동시에 사용하지 않는다.
 3. 기존 DB 연결을 유지하고 전환 창과 복구 연습 승인 전에는 서버·릴레이·배치 전환을 하지 않는다. 신규 쓰기를 막고 진행 중 거래 종료, W125와 주문·결제·이벤트 대조, 미확정 건 해소 후 전체 업무군을 복귀한다. W126은 기존 배치와 동시 실행하지 않는다. 실결제·발송·운영 데이터 변경은 이번 검증에 포함하지 않는다.
+
+## S5 장부·정산·입금 (DEC-003, DEC-007)
+
+[경로와 DB 기능](../docs/dandorak_web-api-gap-analysis.md), [입력 허용 목록](../src/internal/finance/input.js), [실행 예](s5/mysql.js). dandorak_web main e8514ac690669735aac873118148dc70fcc13a8f의 SQL과 계산 규칙을 바탕으로 구성했다. HTTP 서명·결과 조회는 S2와 동일하다. 전용 서비스마다 finance, requester, tax-export 중 한 역할만 허용하고 읽기와 쓰기를 분리한다. 각 W 번호에 :read 또는 :write를 붙이며 쓰기에는 operation:read도 필요하다. W125에는 처리 상태만 노출한다.
+
+- W089–092 장부 금액은 정수 문자열이다. 기존잔액 + 결제 + 조정 − 주문 순으로 계산한다. 직전 행과 기존잔액이 불일치하면 409다. 이전 행 수정은 후속 잔액·LEDGER_UPDATED 이벤트와 함께 커밋한다.
+- W093–101 조회 kind는 manual, remain, group이다. W100 step manual/remain은 left/right에 sourceType과 sourceId만 받고 금액·취소·상태·그룹을 DB에서 재조회한다. previewKey와 동일 선택으로 W097/098/099 또는 W095를 실행한다. W098/099 masterSourceKey 형식은 quote:8102다. W095 차액 강제 확정은 balance:force와 메모, W096은 별도 쓰기 범위와 사유가 필요하다. 자동 step 1은 candidateIds와 previewKeys, 2는 selectedQuotes, selectedPayments와 selectionPreview.previewKey를 W101로 보낸다. 수기 W097의 허용 오차는 원본 10원이고 자동 2단계는 정확히 일치해야 한다. 409면 재조회한다.
+- W102/103 파일 해석·현금영수증 미리보기는 web에서 수행한다. 파일 SHA-256과 선택한 카드·세금 행(종류, 원본 externalId, 취소 여부, 정규화한 data)을 보낸다. 카드번호는 마스킹 필수다. 요청당 500행, 1 MiB 한도다. 적용 시 같은 입력과 previewKey로 DB 중복을 다시 확인한다. 외부 키는 원본 파일명·시트·행에 의존하므로 파일을 바꿔 재업로드할 때는 별도 대사가 필요하다.
+- W104 ids 1–1000건 또는 transfer:all이 있는 allPending=true(최대 5000건). 입금 요청과 수취인 잠금 후 하나은행용 CSV 원본, 파일 참조, 합계, EXCEL_CREATED 전환을 함께 저장한다. 동일 주체·동일 키로 재호출하면 원본 SHA-256을 확인하고 base64로 돌려준다. 은행 송금은 수행하지 않는다. 결과 불명 시 새 키로 생성하지 않는다.
+- W105–116 상태 수정은 expectedStatus 필수다. 수취인 등록·수정은 별칭을 함께 저장한다. 공통 처리 기록에서 개인정보를 제외하기 위해 ID만 돌려주며 최신 상세는 W115를 사용한다. 요청자는 tenapi_recipient_access에 미리 연결한 tenant·subject의 수취인만 검색·조회·입금 요청할 수 있다. W129는 발행 전용 자격으로 주문 ID 최대 500개를 받아 취소·발행 완료를 제외한다. 발행 자체는 web 업무다.
+
+기본 비활성이다. INTERNAL_FINANCE_ENABLED=true, INTERNAL_FINANCE_DB_USER, INTERNAL_FINANCE_DB_PASSWORD, INTERNAL_FINANCE_POOL_LIMIT(1–6), INTERNAL_CLIENTS를 내부 프로세스에만 준비한다. [검증 계정 권한](internal.js)과 [일회용 스키마](s5/schema.sql)를 참조하되 테스트용 CHECK와 샘플 데이터는 운영에 적용하지 않는다. 배포 전 실 스키마와 세금 컬럼, 접근 매핑 공급, 비공개 파일 저장 암호화·만료·백업 삭제 정책, DB 연결 예산을 확인한다. 파일 정리는 운영 준비 항목이다.
+
+S4와 S5가 같은 tenapi_order_gate를 잠그므로 긴 업로드가 주문을 지연시킬 수 있다. S5 활성 시 연결된 견적 변경·삭제 및 관련 주문 취소·재작성은 409 MAPPING_CONFLICT로 중지한다. S4 계정에도 매핑 조회가 필요하다. 기존 직접 쓰기를 정지하고 단일 작성자로 전환한다. 복귀 시 신규 쓰기 차단 → 처리 중 키·매핑·파일·입금 상태 대사 → 기존 작성자 재개 순서를 따른다.
+
+npm run verify:s5는 official 고정 기준 및 브라우저, S1–S4, S5 격리 MySQL 검사를 포함한다. 실제 web 전환 전 비교, 혼합 부하와 M-3·4 마감표·은행 파일 확인은 별도다. 자동 병합과 배포는 없다.

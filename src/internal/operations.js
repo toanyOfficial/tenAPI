@@ -1,3 +1,4 @@
+import { financeRoutes, checkFinanceScopes, extras } from './finance/routes.js';
 import { orderRoutes, checkOrderScopes, modifiers } from './orders/routes.js';
 import { pushRoutes, checkScopes } from './push/routes.js';
 import { resources } from './resources/routes.js';
@@ -50,7 +51,15 @@ function authenticate(services, seen, req, now, body, route) {
   return { role: one('x-role'), service, tenant, subject, scopes: client.scopes };
 }
 
-export function createInternal(clients, lookup, read, handleResource, handlePush, handleOrders) {
+export function createInternal(
+  clients,
+  lookup,
+  read,
+  handleResource,
+  handlePush,
+  handleOrders,
+  handleFinance
+) {
   const services = new Map();
   const secrets = new Set();
   if (!Array.isArray(clients) || !clients.length) throw Error('Missing internal clients');
@@ -63,14 +72,24 @@ export function createInternal(clients, lookup, read, handleResource, handlePush
       !Array.isArray(scopes) ||
       !scopes.every(
         (s) =>
-          [...routes, ...reads, ...resources, ...pushRoutes, ...orderRoutes].some((r) => r.scope === s) ||
-          [...modifiers, 'subscription:admin', 'order:all', 'regular:all', 'regular:manager'].includes(s)
+          [...routes, ...reads, ...resources, ...pushRoutes, ...orderRoutes, ...financeRoutes].some(
+            (r) => r.scope === s
+          ) ||
+          [
+            ...extras,
+            ...modifiers,
+            'subscription:admin',
+            'order:all',
+            'regular:all',
+            'regular:manager'
+          ].includes(s)
       )
     ) {
       throw Error('Invalid internal client');
     }
     checkScopes(scopes);
     checkOrderScopes(scopes);
+    checkFinanceScopes(scopes);
     for (const value of [token, signingKey]) {
       if (!validKey(value) || secrets.has(value)) throw Error('Invalid internal secret');
       secrets.add(value);
@@ -83,7 +102,8 @@ export function createInternal(clients, lookup, read, handleResource, handlePush
             !s.endsWith(':write') &&
             s !== 'operation:read' &&
             s !== 'subscription:admin' &&
-            !modifiers.includes(s)
+            !modifiers.includes(s) &&
+            !extras.includes(s)
         ))
     )
       throw Error('Dedicated writer required');
@@ -109,6 +129,7 @@ export function createInternal(clients, lookup, read, handleResource, handlePush
     const [path, search] = req.url.split('?');
     const route =
       routes.find((r) => req.method === r.method && r.path.test(req.url)) ||
+      (handleFinance && financeRoutes.find((r) => req.method === r.method && r.path.test(path))) ||
       (handleOrders && orderRoutes.find((r) => req.method === r.method && r.path.test(path))) ||
       (handlePush && pushRoutes.find((r) => req.method === r.method && r.path.test(path))) ||
       (handleResource && resources.find((r) => req.method === r.method && r.path.test(path))) ||
@@ -118,7 +139,7 @@ export function createInternal(clients, lookup, read, handleResource, handlePush
     const length = Number(req.headers['content-length'] || 0);
     if (
       req.headers['transfer-encoding'] ||
-      length > (post ? 32768 : 0) ||
+      length > (post ? (['W102', 'W103'].includes(route.id) ? 1048576 : 32768) : 0) ||
       req.url.split('?').length > 2 ||
       (post && search !== undefined)
     )
@@ -146,12 +167,19 @@ export function createInternal(clients, lookup, read, handleResource, handlePush
             throw new InputError();
           }
         }
-        if (orderRoutes.includes(route) || resources.includes(route) || pushRoutes.includes(route)) {
-          const handler = orderRoutes.includes(route)
-            ? handleOrders
-            : pushRoutes.includes(route)
-              ? handlePush
-              : handleResource;
+        if (
+          financeRoutes.includes(route) ||
+          orderRoutes.includes(route) ||
+          resources.includes(route) ||
+          pushRoutes.includes(route)
+        ) {
+          const handler = financeRoutes.includes(route)
+            ? handleFinance
+            : orderRoutes.includes(route)
+              ? handleOrders
+              : pushRoutes.includes(route)
+                ? handlePush
+                : handleResource;
           const key = req.headers['idempotency-key'];
           const result = await handler(route, actor, path, raw, key);
           if (result.status === 202) res.setHeader('Location', '/v1/operations/' + key);

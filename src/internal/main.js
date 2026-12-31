@@ -1,3 +1,4 @@
+import { financeHandler } from './finance/index.js';
 import { startRelay } from './orders/outbox.js';
 import { ordersHandler } from './orders/index.js';
 import { pushHandler } from './push/index.js';
@@ -75,13 +76,36 @@ function start() {
       supportBigNumbers: true
     });
   }
+  let finance;
+  if (process.env.INTERNAL_FINANCE_ENABLED === 'true') {
+    const user = required('FINANCE_DB_USER');
+    if (
+      [
+        options.user,
+        process.env.INTERNAL_WRITE_DB_USER,
+        process.env.INTERNAL_PUSH_DB_USER,
+        process.env.INTERNAL_ORDERS_DB_USER
+      ].includes(user)
+    )
+      throw Error('Separate finance account required');
+    finance = mysql.createPool({
+      ...options,
+      user,
+      password: required('FINANCE_DB_PASSWORD'),
+      connectionLimit: positive('FINANCE_POOL_LIMIT', 6),
+      timezone: 'Z',
+      dateStrings: true,
+      supportBigNumbers: true
+    });
+  }
   const server = createInternal(
     clients,
     lookupOperation(pool),
     reader(pool),
     resourcesHandler(pool, writer),
     push && pushHandler(push),
-    orders && ordersHandler(orders)
+    orders && ordersHandler(orders, Boolean(finance)),
+    finance && financeHandler(finance)
   );
   const relay = process.env.INTERNAL_ORDER_EVENTS_ENABLED === 'true';
   const tenant = clients.find(
@@ -91,7 +115,7 @@ function start() {
   let stop;
   const end = async () => {
     await stop?.();
-    await Promise.all([pool.end(), writer?.end(), push?.end(), orders?.end()]);
+    await Promise.all([pool.end(), writer?.end(), push?.end(), orders?.end(), finance?.end()]);
   };
   server.once('error', () => {
     console.error('Internal listener unavailable');

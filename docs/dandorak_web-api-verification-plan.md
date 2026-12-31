@@ -1,6 +1,6 @@
 # 소비자별 자동 검증 계획
 
-**전체 PENDING**. 이번 검토에서는 테스트를 실행하거나 구현하지 않았다. 아래 ID는 자동화할 검증 묶음 24개와 보완 수동 흐름 8개다. 사례 수, 기능 수, 검증 묶음 수를 더하지 않는다. [근거 SHA와 W 사전](dandorak_web-api-gap-analysis.md) · [CR 계약](dandorak_official-compatibility-review-request.md) · [이행 조건](dandorak_web-api-migration-plan.md).
+**신규 API 검증 전체 PENDING**. web main 기존 시험의 별도 실행 기록은 아래에 있다. 아래 ID는 자동화할 검증 묶음 27개와 보완 수동 흐름 8개다. 사례 수, 기능 수, 검증 묶음 수를 더하지 않는다. [근거 SHA와 W 사전](dandorak_web-api-gap-analysis.md) · [CR 계약](dandorak_official-compatibility-review-request.md) · [이행 조건](dandorak_web-api-migration-plan.md).
 
 ## 독립 기준
 
@@ -39,6 +39,18 @@
 |V22|CR-08 M01/H01 단독 및 W023·052·078·101·103 혼합 부하|기준 대비 지연·오류·실행계획·SQL 수·풀 대기 예산 충족|
 |V23|CR-06–08 신규 풀 포화·DB 지연·프로세스 종료·잘못된 자격|기존 프로세스 독립, 연결 회수, 신규만 차단·복구, 외부 실패 전파 없음|
 |V24|DEC-003·010 역할 조합·위조·폐기 키·롤백 연습|모든 W별 교차 거부, 민감 로그 0, 기존 URL과 토큰으로 복귀|
+|V25|DB223·W126 전날 경계·취소·사무실·분할·재실행|전날 미완료 현장 카드만 갱신, 수동 해제·결과 유실·자정 경합·세금 보존|
+|V26|DB097–102·W023 원배치·제거·중복·복수 분류·품목 삭제|여섯 축 총수량과 금액 일치, 분류별 귀속과 관리자 권한 보존|
+|V27|DB189·224·W031 거래처별 월·품목과 운송비|운송 건수와 금액 분리, 월 합계 일치, 잘못된 월과 타 거래처 거부|
+
+### 기존 main 시험과 신규 합격 조건
+
+[web main e8514ac의 근거 파일](dandorak_web-api-gap-analysis.md)을 임시 아카이브로 추출해 기존 시험만 실행했다. 운영 환경변수를 상속하지 않았다. Node 24.22.3의 node --test batches/scheduled-push-jobs.test.mjs 2건, Bun 1.5.0에서 파일별 bun test lib/settlement-sales.test.js 4건과 lib/regular-settlement-items.test.ts 2건이 통과했다. 최초 Bun 1.3.5는 SQLite 함수 등록 미지원으로 일반 매출 시험 준비가 실패해 버전을 교체했다. mysql2 3.16.2, drizzle-orm 0.30.10, 인메모리 SQLite와 대역을 썼다. 이 8건은 기존 코드 근거이며 실제 MySQL·HTTP·신규 V25–27의 성공 판정에는 쓰지 않는다.
+
+- V25는 2026-12-31 14:59:59Z와 15:00:00Z에서 기존 시험의 변경 건수 0 → 2 → 재실행 0을 대조한다. 같은 실행 키 재조회는 원래 2건, 새 실행 키는 0건이다. 수동 해제 후 같은 날 다음 실행, 하루 누락 후 소급 금지, 취소·사무실 변경 경합, 처리 실패 시 푸시 재전송 금지와 연결 종료를 추가한다.
+- V26은 KST 1월 31일 5개·19,000원, 2월 1일 2개·9,000원인 합성 데이터로 상세 단가 0, 옛 이름, 현재가 대체, 취소 제외, 배치 제거 시 미분류, 여러 배치의 최소 유효 ID, 삭제 품목 OTHER를 비교한다. 유형 미지정/빈 배열/잘못된 값, 같은 ID의 다른 이름·가격, 월 전체 경계, 최고관리자 외 403을 검증한다. M01에서 중복 배치가 그대로 남는지도 동시에 확인한다.
+- V27은 합성 자료의 운송비 3건·50,000원과 일반 품목 116개·2,320,000원, 월 총액 2,370,000원을 검산한다. 같은 주문 내 배송·수거 복수 행, 이름만 운송비인 행, 잘못된 월, 역순, 다른 거래처, 취소·다음 달 첫 시각 제외를 확인한다.
+- 세 묶음 모두 main의 변경 전 직접 DB 경로를 별도 기준으로 고정하고 격리 MySQL에서 후보와 대조한다. 기존 241행 지문을 수정하지 않는다. 새 기준 미확보 시 전환 차단. M-3에서 전날 대상 수와 양쪽 정산표를 같은 합성 자료로 대조한다.
 
 ### web 비교 절차
 
@@ -57,7 +69,7 @@
 
 ## 실행과 보고
 
-향후 tenAPI npm run verify:all → verify:contracts(권한·스키마) → verify:dandorak-official(V01–09) → verify:dandorak-web(V10–21) → verify:regression(V22–24) 순서다. 현재 tenAPI에는 test와 test:mysql만 있다. web의 verify:baseline, verify:regression, verify:crosscheck, verify:e2e, verify:db-access와 verify:tenapi -- --final을 별도 작업 디렉터리에서 연결한다. 개발 모드 INCOMPLETE의 종료 코드 0을 성공으로 인정하지 않는다.
+향후 tenAPI npm run verify:all → verify:contracts(권한·스키마) → verify:dandorak-official(V01–09) → verify:dandorak-web(V10–21·25–27) → verify:regression(V22–24) 순서다. 현재 tenAPI에는 test와 test:mysql만 있다. web의 verify:baseline, verify:regression, verify:crosscheck, verify:e2e, verify:db-access와 verify:tenapi -- --final을 별도 작업 디렉터리에서 연결한다. 개발 모드 INCOMPLETE의 종료 코드 0을 성공으로 인정하지 않는다.
 
 reports/실행ID 아래 summary.md와 summary.json은 동일 레코드에서 생성한다. SHA·fixture 지문·런타임·사례 번호·DB/W/CR/DEC·기대/실제 지문·가린 차이 경로·변경 테이블·성능·필수 여부·상태·사유를 남긴다. 실제 민감값을 넣지 않는다.
 

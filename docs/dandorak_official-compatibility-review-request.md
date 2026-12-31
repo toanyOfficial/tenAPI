@@ -74,3 +74,8 @@ COMPATIBLE은 코드 변경 없이 호환, CONDITIONALLY_COMPATIBLE은 조건부
 |CR-08|동일 fixture 양쪽 실서버 및 복합 부하|UNKNOWN 운영 여유 미측정|NEEDS_VERIFICATION|미회신|—|
 
 기존 scripts/menu.test.mjs의 HTTP 대역은 유지하고 두 버전의 실제 tenAPI를 각각 같은 이미지·DB와 연결한 웹 서버로 비교해 주세요. 공급자나 소비자의 조건이 미해결이면 변경 승인과 분리해 보류합니다.
+
+
+### 보완 검토 범위
+
+web main e8514ac에서 확인한 W023 주문 상세 매출과 W031 정기 정산은 CR-02·03의 M01 중복 배치 보존에 영향을 주면 안 됩니다. 매출에서만 중복 합산을 막습니다. W126은 전날 미완료 현장 카드 상태를 갱신하는 제한 배치입니다. CR-05에서 메뉴·점검 토큰의 접근 차단을, CR-08에서 배치와 장기 집계가 겹칠 때 메뉴·ping의 지연을 확인해 주세요. 신규 구현이 없으므로 동적 확인은 NEEDS_VERIFICATION으로 남겨 주세요.

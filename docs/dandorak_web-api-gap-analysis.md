@@ -1,6 +1,6 @@
 # web DB 접근과 tenAPI 간 차이
 
-**검토 범위**는 요청한 명세의 DB001–DB222다. 운영 배포본 일치와 현재 web main 전체 전환을 선언할 수 없다. [결정표](dandorak_web-api-approval-checklist.md) → [설계](dandorak_web-api-design-proposal.md) → [검증](dandorak_web-api-verification-plan.md) → [이행](dandorak_web-api-migration-plan.md) 순서로 검토한다.
+**검토 범위**는 원명세 DB001–DB222와 web main에서 확인한 카드 자동 완료·매출·정기 정산 보완분이다. DB223·224는 이 설계에서 부여한 임시 ID다. 운영 배포본 일치와 현재 web main 전체 전환을 선언할 수 없다. [결정표](dandorak_web-api-approval-checklist.md) → [설계](dandorak_web-api-design-proposal.md) → [검증](dandorak_web-api-verification-plan.md) → [이행](dandorak_web-api-migration-plan.md) 순서로 검토한다.
 
 ## 고정 근거
 
@@ -26,13 +26,26 @@
 ### 기준 선택과 불일치
 
 - git ls-remote --heads 및 전체 head 트리 검사에서 web 브랜치 1,321개 중 지정 DB 명세와 verification 문서가 함께 있는 것은 위 작업 브랜치 하나다. 직전 주문 연락처 이력 복원 병합 위에서 DB 분리와 세 문서, fixture, 비교기를 함께 추가했다. 카탈로그 키·소스 경로·원본 지문 사례를 대조했다. 222개 본문 첫 코드 블록 중 219개는 공백·세미콜론·독립행 // 주석 제거 후 소스에 포함된다. DB194는 예약 실행과 저장소를 함께 읽어야 하고 DB214는 선언을 생략한 발췌, DB222는 Python 안의 SQL 3개 발췌다. 문자열 대조는 실행 동등성 증명이 아니다.
-- [부모와 main 비교](https://github.com/toanyOfficial/dandorak_web/compare/32f8cb632616b7e52123a72208ef1c9b439083ae...e8514ac690669735aac873118148dc70fcc13a8f)에서 main에는 이 검증 디렉터리가 없다. 카카오 조회·변경·복구, 요금 조회, 세금 내보내기 등 추가 직접 접근 후보가 있다. 주문 익일 카드 자동 완료와 분류 배치 독립 매출 변경도 반영된 이력이다. W023·W075–088·W103에 이전 결과를 강제하면 새 정책을 잃을 수 있다. S0에서 두 트리를 병합 검토하고 추가 ID와 기준을 별도 동결하기 전 실제 전환 금지. 이 차이를 222개에 임의 합산하지 않았다.
+- [부모와 main 비교](https://github.com/toanyOfficial/dandorak_web/compare/32f8cb632616b7e52123a72208ef1c9b439083ae...e8514ac690669735aac873118148dc70fcc13a8f)에서 main에는 이 검증 디렉터리가 없다. 카카오 조회·변경·복구, 요금 조회, 세금 내보내기 등 추가 직접 접근 후보가 있다. 주문 익일 카드 자동 완료와 분류 배치 독립 매출 변경도 반영된 이력이다. W023·W075–088·W103에 이전 결과를 강제하면 새 정책을 잃을 수 있다. S0에서 두 트리를 병합 검토하고 추가 ID와 기준을 별도 동결하기 전 실제 전환 금지. 두 정산 조회와 배치 관련 보완 내역은 아래에 구분했다.
 - 두 소비자에 남은 12월 11일 계약 묶음 및 로컬 과거 체크아웃의 대규모 라우터는 현행 계약이 아니다. 최신 tenAPI는 Node HTTP의 정확한 경로 두 개만 처리한다. 폐기된 M02, official 자체 /api/health, 브라우저 /api/menu는 제외했다. 명세의 복원 스키마와 시험 보완 열은 운영 DDL의 증거가 아니다. 포트·인증·OpenAPI와 변환 경계는 [교차 검토](dandorak_official-compatibility-review-request.md) 참조.
+
+## main 보완분과 적용 우선순위
+
+아래 3개 업무는 web **main e8514ac**을 기대 동작으로 사용한다. 기존 241개 사례는 이전 기준을 재현하는 용도다. 같은 ID의 이전 SQL과 다른 금액이 나올 때는 V25–27을 우선하며 차이를 남긴다. DB223·224는 원본 verification/catalog.json과 baseline.json에 아직 없다.
+
+|기능|변경과 근거|설계 연결|
+|---|---|---|
+|DB223 현장 카드 자동 완료|[배치](https://github.com/toanyOfficial/dandorak_web/blob/e8514ac690669735aac873118148dc70fcc13a8f/batches/scheduled-push-jobs.mjs) → [조건부 UPDATE](https://github.com/toanyOfficial/dandorak_web/blob/e8514ac690669735aac873118148dc70fcc13a8f/lib/scheduled-push-service.mjs) · [기존 시험](https://github.com/toanyOfficial/dandorak_web/blob/e8514ac690669735aac873118148dc70fcc13a8f/batches/scheduled-push-jobs.test.mjs) · [운영 규칙](https://github.com/toanyOfficial/dandorak_web/blob/e8514ac690669735aac873118148dc70fcc13a8f/README.md)|DB194의 실행기 공유, 별도 쓰기 권한 W126. DB149 수동 완료와 구별. DEC-006·008, V25|
+|DB097–102 주문 상세 매출|[조회](https://github.com/toanyOfficial/dandorak_web/blob/e8514ac690669735aac873118148dc70fcc13a8f/lib/order-queries.ts) · [권한·탭](https://github.com/toanyOfficial/dandorak_web/blob/e8514ac690669735aac873118148dc70fcc13a8f/app/api/settlement/route.ts) · [표시](https://github.com/toanyOfficial/dandorak_web/blob/e8514ac690669735aac873118148dc70fcc13a8f/app/settlement/settlement-client.tsx) · [기존 시험](https://github.com/toanyOfficial/dandorak_web/blob/e8514ac690669735aac873118148dc70fcc13a8f/lib/settlement-sales.test.js)|W023 유지, super-admin만. 품목 배치 유무와 무관하게 각 상세를 한 번 계산. DEC-002, V26|
+|DB189 월 정산과 DB224 품목별 정산|[정산 쿼리](https://github.com/toanyOfficial/dandorak_web/blob/e8514ac690669735aac873118148dc70fcc13a8f/lib/regular-order-queries.ts) · [모드](https://github.com/toanyOfficial/dandorak_web/blob/e8514ac690669735aac873118148dc70fcc13a8f/app/api/regular-orders/route.ts) · [기존 시험](https://github.com/toanyOfficial/dandorak_web/blob/e8514ac690669735aac873118148dc70fcc13a8f/lib/regular-settlement-items.test.ts)|W031에서 월/품목을 구분. 운송 표시 수량과 실제 금액 산식 분리. DEC-002, V27|
+
+명세의 직접 테이블과 기준 사례 열은 과거 자료다. main의 DB097·098·099·101은 주문 헤더·상세와 품목만 사용하고 DB100·102만 배치와 분류를 추가한다. DB189·224의 품목 조인은 INNER, 일반 매출의 품목 조인은 LEFT다. 이 차이를 공통화로 없애지 않는다.
 
 ## 집계와 해석
 
-- 실행 215 + 관리 SQL 7 = 222. A 그대로 0, B 추가 호환 0, C 신규 업무 경계에 연결 210, D 기존 변경 필수 0, X 이관 제외 12. X는 분류 밖 사유이며 222개 모두 아래에 한 번씩 기록한다. D 위험 대안인 M01 완화는 채택하지 않는다. H01 ping은 DB035 풀, DB001 설정, DB214 지표 검증을 대신할 수 없다.
-- W001–124의 직접 대표 ID는 159종, 배정 160회다. DB178만 두 공개 범위에 각각 배정했다. 24개 복합 경계에서 160−124=36개의 별도 작업 호출 후보가 합쳐진다. 이는 의미가 완전히 같은 함수 36쌍이라는 뜻이 아니다. 나머지 51개는 내부 단계·실행기다. 50개 ID가 둘 이상 W에 연결되며 한 번만 센다. 공통 W125는 신규 결과 확인 1개다. 따라서 2+222=224에서 제외 12, 내부화 51, 통합 36, 권한 분리 +1, 결과 조회 +1로 **127**이다.
+- **원명세만** 실행 215 + 관리 SQL 7 = 222. A 그대로 0, B 추가 호환 0, C 신규 업무 경계에 연결 210, D 기존 변경 필수 0, X 이관 제외 12. X는 분류 밖 사유이며 222개 모두 아래에 한 번씩 기록한다. D 위험 대안인 M01 완화는 채택하지 않는다. H01 ping은 DB035 풀, DB001 설정, DB214 지표 검증을 대신할 수 없다.
+- W001–124의 직접 대표 ID는 159종, 배정 160회다. DB178만 두 공개 범위에 각각 배정했다. 24개 복합 경계에서 160−124=36개의 별도 작업 호출 후보가 합쳐진다. 이는 의미가 완전히 같은 함수 36쌍이라는 뜻이 아니다. 나머지 51개는 내부 단계·실행기다. 50개 ID가 둘 이상 W에 연결되며 한 번만 센다. 공통 W125는 신규 결과 확인 1개다. 원명세만 계산하면 2+222=224에서 제외 12, 내부화 51, 통합 36, 권한 분리 +1, 결과 조회 +1로 **127**이다.
+- **보완 범위** 222 + 신규 DB223·224 = 224개, C 212개와 X 12개다. 기존 7개 ID의 정책 보완은 재집계하지 않는다. 직접 대표 161종·162회, 복합 25개, 통합 37개다. 2+224−12−51−37+1+1 = **128개**(기존 2, 신규 126). 전체 main 확정치가 아니다.
 - 기존 경로는 모든 행에서 직접 대응 없음. M01 표시는 비교 후보뿐이다. C 사유는 기존 두 경로에 해당 업무·권한이 없기 때문이다. 원본 DB 링크에서 입력·반환·호출자 E와 SQL을 확인한다. 아래 W 사전과 DB 표를 W로 결합하면 Method, 요청·응답 변화, 통합 ID, 승인 단위가 결정된다. 하위 로직은 서버 내부 호출이며 별도 네트워크 호출이 아니다. 소유 트랜잭션은 ★, 직접 테이블만 표기하고 하위 테이블은 W 전체 집합에서 합친다.
 - 모든 행은 승인 필요. DEC-001 등 주결정 외 공통 DEC-003–005·010도 적용한다. 난이도 상은 트랜잭션·복수 경계·고위험 처리, 나머지는 중으로 잡았다. 위험은 원본 검증표를 보존한다. official 영향은 격리 후 공유 DB 기준이며 대량 집계·선점·주문 쓰기·정산·수집은 MEDIUM, 나머지 제한 질의는 LOW. SQL·백필의 실제 실행은 UNKNOWN, DB035의 웹 풀 정리만은 official이 참조하지 않아 NONE이다. 공통 설정 실패 자체는 별도 HIGH 시나리오다.
 
@@ -64,7 +77,7 @@
 |W020|S1 staff|`GET /v1/delivery/map`|일자|좌표·배정순서|90|90|DEC-002|
 |W021|S1 staff|`GET /v1/kitchen/production`|일자|분류합계·주문|94,95|94, 95|DEC-002|
 |W022|S1 finance|`POST /v1/quotes/totals`|주문 ID 집합|주문별상세합|96|96|DEC-002|
-|W023|S1 finance|`GET /v1/sales/summary`|일·월범위|일매출·유형·품목·분류시계열|97,98,99,100,101,102|97, 98, 99, 100, 101, 102|DEC-002|
+|W023|S1 super-admin|`GET /v1/sales/summary`|기간·집계 축·품목 유형|선택한 축의 수량·매출 행|97,98,99,100,101,102|97, 98, 99, 100, 101, 102|DEC-002|
 |W024|S1 staff|`GET /v1/reports/month`|월|주문집계·직원일정|60|60, 191, 192|DEC-002|
 |W025|S1 staff|`GET /v1/orders/alerts`|미처리조건|알림·버전|61|61|DEC-002|
 |W026|S1 staff|`GET /v1/schedules`|기간|직원·일정|191,192|191, 192|DEC-002|
@@ -72,7 +85,7 @@
 |W028|S1 regular|`GET /v1/regular/clients/{id}/billing`|담당권한|결제프로필|183|183|DEC-003|
 |W029|S1 regular|`GET /v1/regular/catalog`|허용 거래처 집합|계약품목·분류·운송|184,185,186|184, 185, 186|DEC-001|
 |W030|S1 regular|`GET /v1/regular/clients/{id}/orders`|시작월·종료월 또는 과거 한도|주문 ID 또는 미래·과거 행|188,190|188, 190|DEC-002|
-|W031|S1 regular|`GET /v1/regular/settlements`|시작월·종료월·거래처|정산행|189|189|DEC-002|
+|W031|S1 regular|`GET /v1/regular/settlements`|시작월·종료월·거래처·집계 축|월 금액 또는 품목별 수량·금액|189,224|189, 224|DEC-002|
 |W032|S1 staff|`GET /v1/orders/{id}/quotes`|주문|견적목록·대표·편집여부|158,159,164|158, 159, 164|DEC-002|
 |W033|S1 staff|`GET /v1/quotes/consolidation-candidates`|기준주문|통합가능견적|160|159, 160|DEC-002|
 |W034|S1 staff|`GET /v1/quotes/{id}`|견적|상세·금액|161|161|DEC-002|
@@ -167,6 +180,7 @@
 |W123|S6 marketing|`POST /v1/collections`|대상·기간·지표집합|대상별저장결과|206|199, 201, 202, 203, 204, 205, 206|DEC-009|
 |W124|S7 sms|`POST /v1/messages/legacy-audiences`|저장일|구배치헤더·상세|222|222|DEC-008|
 |W125|S0 internal|`GET /v1/operations/{key}`|원요청 주체·키|처리 상태·최소 결과|공통|변경 명령 공통|DEC-005|
+|W126|S4 payment-batch|`POST /v1/payment-requests/onsite-completions`|예약 실행 키, 전날은 서버 산출|task·updated·errors|223|223|DEC-006|
 
 ## 전체 기능 대조
 
@@ -360,7 +374,7 @@
 |[DB186](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/docs/dandorak_web-db-access.md#db186)|[운송 품목](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/lib/regular-order-queries.ts)|dandorak_item|C 업무 통합|W029|LOW|중/중|163|
 |[DB187](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/docs/dandorak_web-db-access.md#db187)|[정기 주문 생성](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/lib/regular-order-queries.ts)★|dandorak_client, dandorak_item_client, dandorak_item, dandorak_order_header, dandorak_order_detail, dandorak_quote_header, dandorak_quote_detail, order_payment_request|C 원자 명령|W080|MEDIUM|상/상|164|
 |[DB188](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/docs/dandorak_web-db-access.md#db188)|[기간별 정기 주문 번호](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/lib/regular-order-queries.ts)|dandorak_order_header|C 업무 통합|W030|LOW|중/중|165|
-|[DB189](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/docs/dandorak_web-db-access.md#db189)|[월 정기 정산](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/lib/regular-order-queries.ts)|dandorak_order_header, dandorak_order_detail, dandorak_item|C 독립 계약|W031|MEDIUM|중/중|166|
+|[DB189](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/docs/dandorak_web-db-access.md#db189)|[월 정기 정산](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/lib/regular-order-queries.ts)|dandorak_order_header, dandorak_order_detail, dandorak_item|C 업무 통합|W031|MEDIUM|중/중|166|
 |[DB190](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/docs/dandorak_web-db-access.md#db190)|[정기 주문 이력](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/lib/regular-order-queries.ts)|dandorak_order_header, dandorak_order_detail, dandorak_item, dandorak_item_client|C 업무 통합|W030|LOW|중/중|167|
 |[DB191](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/docs/dandorak_web-db-access.md#db191)|[직원 목록](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/lib/schedule-service.ts)|dandorak_employee|C 업무 통합|W024, W026|MEDIUM|상/중|78, 170|
 |[DB192](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/docs/dandorak_web-db-access.md#db192)|[근무 일정](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/lib/schedule-service.ts)|dandorak_schedule|C 업무 통합|W024, W026|MEDIUM|상/중|78, 170|
@@ -394,5 +408,7 @@
 |[DB220](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/docs/dandorak_web-db-access.md#db220)|[주문 알림 시드](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/scripts/seed-order-push-rules.sql)|push_templates, push_rules|X 운영 분리|DBA 변경관리 SQL, HTTP 금지 DEC-009|UNKNOWN|상/상|222|
 |[DB221](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/docs/dandorak_web-db-access.md#db221)|[예약 주문 알림 시드](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/scripts/seed-scheduled-order-push-rules.sql)|push_templates, push_rules|X 운영 분리|DBA 변경관리 SQL, HTTP 금지 DEC-009|UNKNOWN|상/상|223|
 |[DB222](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/docs/dandorak_web-db-access.md#db222)|[Python 문자 발송 대상](https://github.com/toanyOfficial/dandorak_web/blob/d6d4e813a6b76a2abad11411bb5fcb9231735755/docs/send_mass_messages.py)|dandorak_order_header, dandorak_order_detail, dandorak_item, dandorak_item_position, dandorak_category|C 독립 계약|W124|MEDIUM|상/상|224|
+|[DB223](https://github.com/toanyOfficial/dandorak_web/blob/e8514ac690669735aac873118148dc70fcc13a8f/lib/scheduled-push-service.mjs)|현장 카드 자동 완료|order_payment_request, dandorak_order_header|C 결제 배치 전용|W126|MEDIUM|상/상|V25 신규|
+|[DB224](https://github.com/toanyOfficial/dandorak_web/blob/e8514ac690669735aac873118148dc70fcc13a8f/lib/regular-order-queries.ts)|정기 품목별 정산|dandorak_order_header, dandorak_order_detail, dandorak_item|C 업무 통합|W031|MEDIUM|중/상|V27 신규|
 
-¹ 긴 사례 목록은 baseline.json에서 ids에 해당 번호를 포함하는 행의 1부터 시작하는 위치다. 영향도 합계는 NONE 1, LOW 111, MEDIUM 99, HIGH 0, UNKNOWN 11이다.
+¹ 긴 사례 목록은 baseline.json에서 ids에 해당 번호를 포함하는 행의 1부터 시작하는 위치다. 보완 범위의 영향도 합계는 NONE 1, LOW 111, MEDIUM 101, HIGH 0, UNKNOWN 11이다.

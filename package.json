@@ -12,6 +12,7 @@
     "build": "node scripts/clean.mjs dist && tsc -p tsconfig.json && node scripts/copy-assets.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json --noEmit",
     "start": "node dist/main.js",
+    "console:local": "npm run build && node scripts/console-local.mjs",
     "start:dev": "tsc-watch -p tsconfig.json --onSuccess 'node dist/main.js'",
     "test": "npm run build && npm run build:test && node --test .test-dist/test/*.test.js",
     "openapi": "npm run build && node dist/openapi.js",

@@ -94,16 +94,19 @@
       input.type='hidden';input.required=false;
       const file=el('input');file.type='file';file.accept='.xlsx';file.id=id+'-file';file.setAttribute('aria-label','엑셀 파일 선택');label.htmlFor=file.id;visibleInput=file;
       file.addEventListener('change',()=>{
-        const chosen=file.files[0];if(!chosen){input.value='';return;}
+        const chosen=file.files[0];
+        input.value='';
+        input.dispatchEvent(new Event('input',{bubbles:true}));
+        if(!chosen)return;
         if(chosen.size>2*1024*1024){file.value='';$('form-error').textContent='엑셀 파일은 2MiB 이하로 선택하세요.';$('form-error').hidden=false;return;}
-        const reader=new FileReader();reader.onload=()=>{input.value=String(reader.result).split(',')[1];input.dispatchEvent(new Event('input'));};reader.onerror=()=>{$('form-error').textContent='파일을 읽지 못했습니다.';$('form-error').hidden=false;};reader.readAsDataURL(chosen);
+        const reader=new FileReader();reader.onload=()=>{if(!input.isConnected||file.files[0]!==chosen)return;input.value=String(reader.result).split(',')[1];input.dispatchEvent(new Event('input',{bubbles:true}));};reader.onerror=()=>{$('form-error').textContent='파일을 읽지 못했습니다.';$('form-error').hidden=false;};reader.readAsDataURL(chosen);
       });wrapper.append(file);
     }
     const notes=location==='query'?['조회 조건 한 개당 화면 중계 한도: 2,048자']:location==='path'?['주소 값 한 개당 화면 중계 한도: 256자']:[];
     if(name==='fileBase64')notes.push('화면 파일 선택: XLSX만 지원, 최대 2MiB. 파일 내용은 실행 시 서버가 다시 검사합니다.');
     registerHelp(visibleInput,{title:names[name]||name,location:location+' · '+name,schema:validationSchema,required,notes});
     const help=description(schema);if(help)wrapper.append(el('p',help,'field-help'));
-    input.addEventListener('input',()=>{lastEditor='form';$('confirm-write').checked=false;try{$('body-json').value=JSON.stringify(collect('body'),null,2);}catch{}});
+    input.addEventListener('input',()=>{if(location!=='body')return;lastEditor='form';$('confirm-write').checked=false;try{$('body-json').value=JSON.stringify(collect('body'),null,2);}catch{}});
     return wrapper;
   }
   function collect(location) {
@@ -119,10 +122,95 @@
     }
     return value;
   }
+  let mode='all';
+  const runs=[];
+  const examples={
+    'DDK-004':{province:'서울특별시',district:'강남구'},
+    'DDK-001':{date:'2026-12-11'}
+  };
+  $('filters').addEventListener('click',event=>{
+    const button=event.target.closest('button');
+    if(!button)return;
+    mode=button.dataset.mode;
+    for(const option of $('filters').children)option.setAttribute('aria-pressed',String(option===button));
+    renderList();
+  });
+  $('reset').onclick=()=>{if(selected)select(selected);};
+  $('example').onclick=()=>{
+    for(const [key,value] of Object.entries(examples[selected.id])){
+      const field=$('field-query-'+key);
+      field.value=value;
+      field.dispatchEvent(new Event('input',{bubbles:true}));
+    }
+  };
+  function requestInput(){
+    const body=selected.body?(lastEditor==='json'?JSON.parse($('body-json').value):collect('body')):undefined;
+    return {
+      operationId:selected.id,path:collect('path'),query:collect('query'),
+      ...(body!==undefined?{body}:{}),confirmation:$('confirm-write').checked,
+      ...(selected.mutation?{idempotencyKey:$('idempotency-key').value}:{}),
+      ...($('if-match').value?{ifMatch:$('if-match').value}:{})
+    };
+  }
+  function preview(){
+    if(!$('preview').open || !selected)return;
+    try{
+      const input=requestInput();
+      const path=selected.path.replace(/\{([^}]+)\}/g,(original,name)=>encodeURIComponent(input.path[name]||'')||original);
+      const query=new URLSearchParams(input.query).toString();
+      const lines=[selected.method+' '+path+(query?'?'+query:'')];
+      if(selected.mutation)lines.push('Idempotency-Key: '+input.idempotencyKey);
+      if(input.ifMatch)lines.push('If-Match: '+input.ifMatch);
+      if(input.body!==undefined)lines.push('',JSON.stringify(input.body,null,2));
+      $('request-json').textContent=lines.join('\n');
+    }catch(error){$('request-json').textContent=error instanceof SyntaxError?'JSON 형식을 확인하세요.':error.message;}
+  }
+  $('preview').ontoggle=preview;
+  $('request-form').addEventListener('input',event=>{
+    if(event.target!==$('confirm-write'))$('confirm-write').checked=false;
+    preview();
+  });
+  function restore(input,item){
+    if(busy)return;
+    $('search').value='';
+    $('filters').firstElementChild.click();
+    select(item);
+    $('api-list').querySelector('.active')?.scrollIntoView({block:'nearest'});
+    for(const field of document.querySelectorAll('[data-location]')){
+      const value=input[field.dataset.location]?.[field.dataset.name];
+      field.value=value==null?'':typeof value==='object'?JSON.stringify(value,null,2):String(value);
+    }
+    if(input.body!==undefined){
+      $('advanced').open=true;
+      $('body-json').value=JSON.stringify(input.body,null,2);
+      $('body-json').dispatchEvent(new Event('input'));
+    }
+    if(input.idempotencyKey)$('idempotency-key').value=input.idempotencyKey;
+    $('if-match').value=input.ifMatch||'';
+    $('preview').open=true;
+    preview();
+    $('history-dialog').close();
+  }
+  function renderRuns(){
+    $('history-count').textContent=runs.length;
+    $('runs').replaceChildren();
+    $('clear').disabled=!runs.length;
+    if(!runs.length)$('runs').append(el('p','아직 실행 기록이 없습니다.'));
+    for(const run of runs){
+      const button=el('button');
+      button.append(el('span',run.item.method,'method-mini'+(run.item.mutation?' write':'')),
+        el('strong',run.item.title),el('small',run.status+' · '+run.time));
+      button.onclick=()=>restore(run.input,run.item);
+      $('runs').append(button);
+    }
+  }
+  $('history-open').onclick=()=>{renderRuns();$('history-dialog').showModal();};
+  $('close').onclick=()=>$('history-dialog').close();
+  $('clear').onclick=()=>{runs.length=0;renderRuns();};
   function renderList() {
     const query=$('search').value.toLowerCase().trim(), list=$('api-list');list.replaceChildren();
     const groups=new Map();
-    for(const item of catalog.filter(x=>(x.title+' '+x.path+' '+x.id).toLowerCase().includes(query))){if(!groups.has(item.domain))groups.set(item.domain,[]);groups.get(item.domain).push(item);}
+    for(const item of catalog.filter(x=>(mode==='all'||x.mutation===(mode==='write'))&&(x.title+' '+x.path+' '+x.id).toLowerCase().includes(query))){if(!groups.has(item.domain))groups.set(item.domain,[]);groups.get(item.domain).push(item);}
     if(!groups.size){list.append(el('p','검색 결과가 없습니다.','muted'));return;}
     for(const [domain,entries] of groups){list.append(el('div',domain,'api-group'));for(const item of entries){const button=el('button',undefined,'api-item'+(selected?.id===item.id?' active':''));button.type='button';button.title=item.title;button.append(el('span',item.method,'method-mini'+(item.mutation?' write':'')),el('span',item.title));button.setAttribute('aria-pressed',String(selected?.id===item.id));button.addEventListener('click',()=>select(item));list.append(button);}}
   }
@@ -131,8 +219,16 @@
     $('response-empty').hidden=false;$('response-result').hidden=true;$('response-status').textContent='대기 중';$('response-status').className='response-chip';$('response-duration').textContent='— ms';$('copy-response').disabled=true;responseText='';
     if(downloadUrl){URL.revokeObjectURL(downloadUrl);downloadUrl=undefined;}
     if(helpDialog.open)helpDialog.close();validationFields=[];
-    selected=item;lastEditor='form';renderList();
-    $('search').parentElement.querySelector('kbd')?.remove();
+    selected=item;
+    $('advanced').hidden=!item.body&&!item.mutation&&!item.parameters.some(p=>p.in==='header'&&p.name.toLowerCase()==='if-match');
+    $('example').hidden=!examples[item.id];
+    $('preview').open=false;
+    $('request-json').textContent='';
+    $('response-json').textContent='';
+    $('response-summary').replaceChildren();
+    $('copy-response').textContent='복사';
+    lastEditor='form';renderList();
+
     registerInlineHelp($('search'),$('search').parentElement,{title:'검색어',location:'화면 · API 목록 검색',schema:{type:'string'},required:false,notes:['API 이름·ID·경로를 검색합니다. 비워 두면 전체 목록을 표시합니다.','이 검색어는 업무 API에 전송하지 않습니다.']});$('form-error').hidden=true;
     $('method').textContent=item.method;$('method').className='method'+(item.mutation?' write':' get');
     $('operation-id').textContent=item.id;$('operation-title').textContent=item.title;$('operation-path').textContent=item.path;
@@ -142,7 +238,7 @@
     const parameters=item.parameters.filter(p=>['query','path'].includes(p.in));
     for(const match of item.path.matchAll(/\{([^}]+)\}/g))if(!parameters.some(p=>p.in==='path'&&p.name===match[1]))parameters.push({name:match[1],in:'path',required:true,schema:{type:'string'}});
     for(const param of parameters)grid.append(control(param.name,param.schema,param.required||param.in==='path',param.in));
-    if(parameters.length){params.append(el('p','조회 조건 · 주소 값','field-title'),grid);}else if(!item.body)params.append(el('p','입력값 없이 바로 실행할 수 있습니다.','field-help'));
+    if(parameters.length){params.append(el('p','조회 조건 · 주소 값','field-title'),grid);}else if(!item.body&&!item.mutation)$('operation-help').textContent='입력값 없이 바로 실행할 수 있습니다.';
     const body=$('body-fields');body.replaceChildren();const schema=resolve(item.body);
     if(item.body&&schema.properties){body.append(el('p','입력 데이터','field-title'));const fields=el('div',undefined,'field-grid');for(const [name,property]of Object.entries(schema.properties))fields.append(control(name,property,(schema.required||[]).includes(name),'body'));body.append(fields);}
     $('body-json').disabled=!item.body;$('body-json').value=item.body?JSON.stringify(collect('body'),null,2):'';
@@ -182,18 +278,30 @@
   }
   $('search').addEventListener('input',renderList);$('refresh-status').addEventListener('click',status);
   $('body-json').addEventListener('input',()=>{lastEditor='json';$('confirm-write').checked=false;for(const input of document.querySelectorAll('[data-location="body"]'))input.required=false;});
-  $('new-key').addEventListener('click',()=>{$('idempotency-key').value=crypto.randomUUID();$('confirm-write').checked=false;});
+  $('new-key').addEventListener('click',()=>{$('idempotency-key').value=crypto.randomUUID();preview();$('confirm-write').checked=false;});
   $('copy-response').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(responseText);$('copy-response').textContent='복사 완료';}catch{$('copy-response').textContent='선택해서 복사하세요';}});
   $('request-form').addEventListener('submit',async event=>{
     event.preventDefault();if(!selected||busy)return;$('form-error').hidden=true;
     try{
-      const body=selected.body?(lastEditor==='json'?JSON.parse($('body-json').value):collect('body')):undefined;
+      const input=requestInput();
       if(selected.mutation&&!$('confirm-write').checked)throw new Error('실제 데이터 변경 확인란을 선택해 주세요.');
-      const input={operationId:selected.id,path:collect('path'),query:collect('query'),...(body!==undefined?{body}:{}),confirmation:$('confirm-write').checked,...(selected.mutation?{idempotencyKey:$('idempotency-key').value}:{}),...($('if-match').value?{ifMatch:$('if-match').value}:{})};
-      busy=true;$('execute').disabled=true;$('execute').textContent='응답을 기다리는 중…';
-      showResponse(await api('execute',{method:'POST',body:JSON.stringify(input)}));
-    }catch(error){$('form-error').textContent=error instanceof SyntaxError?'요청 본문의 JSON 형식을 확인해 주세요.':error.message;$('form-error').hidden=false;}
-    finally{busy=false;$('execute').disabled=false;$('execute').replaceChildren(document.createTextNode('요청 보내기 '),el('span','↗'));}
+      busy=true;
+      $('execute').disabled=true;
+      $('execute').textContent='요청 중…';
+      $('response-result').hidden=true;
+      $('response-empty').hidden=true;
+      $('copy-response').disabled=true;
+      $('copy-response').textContent='복사';
+      $('response-duration').textContent='— ms';
+      $('response-status').className='response-chip';
+      $('response-status').textContent='요청 중';
+      const result=await api('execute',{method:'POST',body:JSON.stringify(input)});
+      runs.unshift({item:selected,input,status:result.status,time:new Date().toLocaleTimeString('ko-KR')});
+      runs.length=Math.min(10,runs.length);
+      renderRuns();
+      showResponse(result);
+    }catch(error){if(busy){$('response-status').textContent='전송 실패';$('response-empty').hidden=false;}$('form-error').textContent=error instanceof SyntaxError?'요청 본문의 JSON 형식을 확인해 주세요.':error.message;$('form-error').hidden=false;}
+    finally{if(busy)$('confirm-write').checked=false;busy=false;$('execute').disabled=false;$('execute').replaceChildren(document.createTextNode('요청 보내기 '),el('span','↗'));}
   });
-  (async()=>{try{const result=await api('catalog');catalog=result.entries;schemas=result.schemas;$('api-count').textContent=catalog.length;$('total-status').textContent=catalog.length+'개';select(catalog.find(x=>x.id===location.hash.slice(1))||catalog.find(x=>x.id==='DDK-004')||catalog[0]);await status();}catch(error){$('api-list').replaceChildren(el('p',error.message,'notice error'));}})();
+  (async()=>{try{const result=await api('catalog');catalog=result.entries;schemas=result.schemas;$('api-count').textContent=catalog.length;select(catalog.find(x=>x.id===location.hash.slice(1))||catalog.find(x=>x.id==='DDK-004')||catalog[0]);await status();}catch(error){$('api-list').replaceChildren(el('p',error.message,'notice error'));}})();
 })();

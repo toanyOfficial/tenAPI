@@ -24,6 +24,8 @@ PORT=3900 npm start
 
 ## 브라우저 테스트 화면
 
+로컬에서 바로 시험하려면 의존성 설치 후 `npm run console:local`을 실행하세요. [테스트 콘솔](http://127.0.0.1:3900/console)에 터미널의 임시 계정으로 로그인한 뒤 **예시 입력 → 요청 미리보기 → 요청 보내기**를 눌러 보세요. 이 명령은 DB를 비활성화하므로 DB가 필요한 API는 503을 반환합니다.
+
 브라우저로 첫 주소(`/`)에 접속하면 `/console` 로그인 화면으로 이동합니다. 단일 관리자 로그인 후 API 선택·입력·실행·응답 확인을 할 수 있습니다. ADMIN_ID/ADMIN_PASSWORD/SESSION_SECRET 설정과 HTTPS 연결 방법은 [테스트 화면 안내](docs/console.md)를 참고하세요. 기존 내부 API는 localhost 전용이며, 외부 브라우저에는 화면 경로만 연결합니다.
 
 ## API와 검증

@@ -1,3 +1,4 @@
+import { pushHandler } from './push/index.js';
 import { resourcesHandler } from './resources/index.js';
 import { reader } from './reads.js';
 import { readFileSync } from 'node:fs';
@@ -43,8 +44,29 @@ function start() {
       connectionLimit: positive('WRITE_POOL_LIMIT', 20)
     });
   }
-  const server = createInternal(clients, lookupOperation(pool), reader(pool), resourcesHandler(pool, writer));
-  const end = () => Promise.all([pool.end(), writer?.end()]);
+  let push;
+  if (process.env.INTERNAL_PUSH_ENABLED === 'true') {
+    const user = required('PUSH_DB_USER');
+    if ([options.user, process.env.INTERNAL_WRITE_DB_USER].includes(user))
+      throw Error('Separate push account required');
+    push = mysql.createPool({
+      ...options,
+      user,
+      password: required('PUSH_DB_PASSWORD'),
+      connectionLimit: positive('PUSH_POOL_LIMIT', 10),
+      dateStrings: true,
+      supportBigNumbers: true,
+      timezone: '+09:00'
+    });
+  }
+  const server = createInternal(
+    clients,
+    lookupOperation(pool),
+    reader(pool),
+    resourcesHandler(pool, writer),
+    push && pushHandler(push)
+  );
+  const end = () => Promise.all([pool.end(), writer?.end(), push?.end()]);
   server.once('error', () => {
     console.error('Internal listener unavailable');
     process.exitCode = 1;

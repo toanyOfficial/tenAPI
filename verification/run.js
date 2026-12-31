@@ -7,7 +7,14 @@ const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
 const unit = async () =>
   execFileSync(
     process.execPath,
-    ['--test', 'test/api.test.js', 'test/s0/*.test.js', 'test/s1/*.test.js', 'test/s2/*.test.js'],
+    [
+      '--test',
+      'test/api.test.js',
+      'test/s0/*.test.js',
+      'test/s1/*.test.js',
+      'test/s2/*.test.js',
+      'test/s3/*.test.js'
+    ],
     {
       env: { PATH: process.env.PATH },
       stdio: 'inherit',
@@ -25,6 +32,7 @@ const suites = {
   s0: { unit, official },
   s1: { unit, official },
   s2: { unit, official },
+  s3: { unit, official },
   all: { unit, official, web: null, mixedLoad: null, fieldReview: null }
 };
 if (!Object.hasOwn(suites, mode)) throw Error('Unknown verification scope');

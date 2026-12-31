@@ -31,11 +31,13 @@ export async function command(pool, actor, key, op, input, work) {
   let reusable = false;
   // The parent tables are read-only. Serialize even when the child row does not exist.
   const lock =
-    op === 'W053'
-      ? 'schedule:' + input.id + ':' + input.date
-      : op === 'W047'
-        ? 'recipe:' + input.dandorak_item_id
-        : null;
+    op === 'W066'
+      ? 'push-registration'
+      : op === 'W053'
+        ? 'schedule:' + input.id + ':' + input.date
+        : op === 'W047'
+          ? 'recipe:' + input.dandorak_item_id
+          : null;
   try {
     await c.query("SET SESSION time_zone='+09:00',innodb_lock_wait_timeout=3");
     if (lock) {

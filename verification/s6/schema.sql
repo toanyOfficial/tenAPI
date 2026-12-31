@@ -1,0 +1,123 @@
+CREATE TABLE `sp_business` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `place_id` bigint NOT NULL,
+  `booking_business_id` bigint DEFAULT NULL,
+  `smartcall_id` bigint DEFAULT NULL,
+  `bizadvisor_site_id` varchar(100) DEFAULT NULL,
+  `business_name` varchar(200) DEFAULT NULL,
+  `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_place` (`place_id`),
+  UNIQUE KEY `uk_booking_business_id` (`booking_business_id`),
+  UNIQUE KEY `uk_smartcall_id` (`smartcall_id`),
+  UNIQUE KEY `uk_bizadvisor_site_id` (`bizadvisor_site_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE `sp_period` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `business_id` bigint NOT NULL,
+  `period_type` enum('daily','weekly','monthly','custom') NOT NULL,
+  `start_date` date NOT NULL,
+  `end_date` date NOT NULL,
+  `collected_at` datetime DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_period` (`business_id`,`period_type`,`start_date`,`end_date`),
+  CONSTRAINT `fk_period_business` FOREIGN KEY (`business_id`) REFERENCES `sp_business` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE `sp_metric` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `source` enum('place','booking','review','report','smartcall') NOT NULL DEFAULT 'place',
+  `category` varchar(100) NOT NULL,
+  `report_key` varchar(150) NOT NULL DEFAULT '',
+  `metric_code` varchar(150) NOT NULL DEFAULT '',
+  `metric_name` varchar(200) NOT NULL,
+  `default_dimension` varchar(150) DEFAULT NULL,
+  `unit` varchar(50) DEFAULT NULL,
+  `display_order` int NOT NULL DEFAULT '0',
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_metric` (`source`,`category`,`report_key`,`metric_code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE `sp_metric_value` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `period_id` bigint NOT NULL,
+  `metric_id` bigint NOT NULL,
+  `value_scope` enum('daily','period_total','dimension') NOT NULL DEFAULT 'daily',
+  `metric_date` date DEFAULT NULL,
+  `metric_date_key` date GENERATED ALWAYS AS (coalesce(`metric_date`,_utf8mb4'1000-01-01')) STORED,
+  `segment_key` varchar(200) NOT NULL DEFAULT '',
+  `dimension_name` varchar(150) NOT NULL DEFAULT '',
+  `dimension_value` varchar(500) NOT NULL DEFAULT '',
+  `dimension_key` binary(32) GENERATED ALWAYS AS (unhex(sha2(concat(`segment_key`,char(31),`dimension_name`,char(31),`dimension_value`),256))) STORED,
+  `metric_value` decimal(18,4) DEFAULT '0.0000',
+  `ranking` int DEFAULT NULL,
+  `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_metric_value` (`period_id`,`metric_id`,`value_scope`,`metric_date_key`,`dimension_key`),
+  KEY `idx_date` (`metric_date`),
+  KEY `idx_metric` (`metric_id`),
+  KEY `idx_metric_value_period` (`period_id`),
+  KEY `idx_metric_value_scope` (`value_scope`),
+  KEY `idx_metric_value_dimension` (`dimension_name`,`dimension_value`(100)),
+  KEY `idx_metric_value_segment` (`segment_key`),
+  CONSTRAINT `fk_metric` FOREIGN KEY (`metric_id`) REFERENCES `sp_metric` (`id`),
+  CONSTRAINT `fk_metric_period` FOREIGN KEY (`period_id`) REFERENCES `sp_period` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE `sp_api_collection` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `business_id` bigint NOT NULL,
+  `period_id` bigint DEFAULT NULL,
+  `source` varchar(50) NOT NULL,
+  `report_key` varchar(150) DEFAULT NULL,
+  `endpoint` varchar(1000) NOT NULL,
+  `request_method` varchar(10) NOT NULL DEFAULT 'GET',
+  `request_params` json DEFAULT NULL,
+  `request_headers` json DEFAULT NULL,
+  `response_body` json DEFAULT NULL,
+  `http_status` int DEFAULT NULL,
+  `parse_status` enum('pending','success','failed','partial') NOT NULL DEFAULT 'pending',
+  `parse_message` text,
+  `collected_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_collection_business` (`business_id`,`collected_at`),
+  KEY `idx_collection_period` (`period_id`),
+  KEY `idx_collection_source` (`source`,`report_key`,`collected_at`),
+  KEY `idx_collection_parse_status` (`parse_status`),
+  CONSTRAINT `fk_collection_business` FOREIGN KEY (`business_id`) REFERENCES `sp_business` (`id`),
+  CONSTRAINT `fk_collection_period` FOREIGN KEY (`period_id`) REFERENCES `sp_period` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE `sp_extension_raw_import` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `capture_id` varchar(80) NOT NULL,
+  `source` varchar(50) NOT NULL,
+  `target_type` enum('report','place','smartcall') NOT NULL,
+  `extension_version` varchar(50) NOT NULL,
+  `captured_at` datetime NOT NULL,
+  `received_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `place_id` varchar(50) NOT NULL,
+  `booking_business_id` varchar(50) NOT NULL,
+  `start_date` date NOT NULL,
+  `end_date` date NOT NULL,
+  `request_url` varchar(1000) NOT NULL,
+  `request_method` varchar(10) NOT NULL,
+  `response_status` int NOT NULL,
+  `response_body_json` json NOT NULL,
+  `payload_hash` char(64) NOT NULL,
+  `parse_status` enum('received','pending','parsed','parse_failed','ignored') NOT NULL DEFAULT 'received',
+  `parse_error` text,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_capture_id` (`capture_id`),
+  KEY `idx_target_received` (`target_type`,`received_at`),
+  KEY `idx_parse_status` (`parse_status`),
+  KEY `idx_place_received` (`place_id`,`received_at`),
+  KEY `idx_payload_hash` (`payload_hash`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

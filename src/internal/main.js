@@ -1,3 +1,4 @@
+import { marketingHandler, checkSchema } from './marketing/index.js';
 import { financeHandler } from './finance/index.js';
 import { startRelay } from './orders/outbox.js';
 import { ordersHandler } from './orders/index.js';
@@ -19,7 +20,7 @@ function positive(name, maximum) {
   return value;
 }
 
-function start() {
+async function start() {
   const port = positive('PORT', 65535);
   if (port === 3900) throw Error('Reserved port');
   const clients = JSON.parse(required('CLIENTS'));
@@ -98,6 +99,32 @@ function start() {
       supportBigNumbers: true
     });
   }
+  let marketing;
+  if (process.env.INTERNAL_MARKETING_ENABLED === 'true') {
+    const user = required('MARKETING_DB_USER');
+    if (
+      [
+        options.user,
+        ...['WRITE', 'PUSH', 'ORDERS', 'FINANCE'].map((k) => process.env['INTERNAL_' + k + '_DB_USER'])
+      ].includes(user)
+    )
+      throw Error('Separate marketing account required');
+    marketing = mysql.createPool({
+      ...options,
+      user,
+      password: required('MARKETING_DB_PASSWORD'),
+      connectionLimit: positive('MARKETING_POOL_LIMIT', 4),
+      dateStrings: true,
+      timezone: 'Z',
+      supportBigNumbers: true
+    });
+    try {
+      await checkSchema(marketing);
+    } catch (err) {
+      await marketing.end();
+      throw err;
+    }
+  }
   const server = createInternal(
     clients,
     lookupOperation(pool),
@@ -105,7 +132,8 @@ function start() {
     resourcesHandler(pool, writer),
     push && pushHandler(push),
     orders && ordersHandler(orders, Boolean(finance)),
-    finance && financeHandler(finance)
+    finance && financeHandler(finance),
+    marketing && marketingHandler(marketing)
   );
   const relay = process.env.INTERNAL_ORDER_EVENTS_ENABLED === 'true';
   const tenant = clients.find(
@@ -115,7 +143,14 @@ function start() {
   let stop;
   const end = async () => {
     await stop?.();
-    await Promise.all([pool.end(), writer?.end(), push?.end(), orders?.end(), finance?.end()]);
+    await Promise.all([
+      pool.end(),
+      writer?.end(),
+      push?.end(),
+      orders?.end(),
+      finance?.end(),
+      marketing?.end()
+    ]);
   };
   server.once('error', () => {
     console.error('Internal listener unavailable');
@@ -131,7 +166,7 @@ function start() {
   process.once('SIGINT', close);
 }
 try {
-  start();
+  await start();
 } catch {
   console.error('Invalid internal startup configuration');
   process.exitCode = 1;

@@ -31,8 +31,9 @@ export async function command(pool, actor, key, op, input, work, { serializable 
   const c = await pool.getConnection();
   let reusable = false;
   // The parent tables are read-only. Serialize even when the child row does not exist.
-  const lock =
-    op === 'W066'
+  const lock = ['W118', 'W119', 'W120', 'W123'].includes(op)
+    ? 'smartplace'
+    : op === 'W066'
       ? 'push-registration'
       : op === 'W053'
         ? 'schedule:' + input.id + ':' + input.date

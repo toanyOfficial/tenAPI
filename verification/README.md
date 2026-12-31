@@ -1,4 +1,4 @@
-# S0–S5 공식 홈페이지 및 내부 API 호환성 검사
+# S0–S6 공식 홈페이지 및 내부 API 호환성 검사
 
 [검증 계획](../docs/dandorak_web-api-verification-plan.md)의 첫 실행 단위다. S0 착수 시 tenAPI main d887504, official main 0c40d95, web main e8514ac 및 refactor/tenapi-db-access d6d4e81은 [분석 기준](../docs/dandorak_web-api-gap-analysis.md)과 같았다. web은 DB223–236을 포함한 236개 매핑을 유지한다. 현장 카드 자동 완료와 매출·정산의 실제 차등 검사는 각각 W126과 W023·031 구현 시 수행한다.
 
@@ -11,7 +11,7 @@ npm ci --ignore-scripts
 npm ci --prefix src/internal --ignore-scripts --legacy-peer-deps
 npm run verify:contracts
 npm ci --prefix verification --ignore-scripts
-OFFICIAL_REPO=../dandorak_official BUN_BIN=bun CHROMIUM_BIN=/usr/bin/chromium npm run verify:s5
+OFFICIAL_REPO=../dandorak_official BUN_BIN=bun CHROMIUM_BIN=/usr/bin/chromium npm run verify:s6
 ```
 
 - verify:contracts는 기존 공급자와 내부 인증·결과 조회·보고 판정을 검사한다. PR 자동 검사 범위다.
@@ -160,3 +160,24 @@ S2 조회는 S1과 같은 GET 서명이다. 변경은 별도 서비스로 분리
 S4와 S5가 같은 tenapi_order_gate를 잠그므로 긴 업로드가 주문을 지연시킬 수 있다. S5 활성 시 연결된 견적 변경·삭제 및 관련 주문 취소·재작성은 409 MAPPING_CONFLICT로 중지한다. S4 계정에도 매핑 조회가 필요하다. 기존 직접 쓰기를 정지하고 단일 작성자로 전환한다. 복귀 시 신규 쓰기 차단 → 처리 중 키·매핑·파일·입금 상태 대사 → 기존 작성자 재개 순서를 따른다.
 
 npm run verify:s5는 official 고정 기준 및 브라우저, S1–S4, S5 격리 MySQL 검사를 포함한다. 실제 web 전환 전 비교, 혼합 부하와 M-3·4 마감표·은행 파일 확인은 별도다. 자동 병합과 배포는 없다.
+
+## S6 스마트플레이스 (DEC-009, V19·20)
+
+[경로와 DB 기능](../docs/dandorak_web-api-gap-analysis.md) · [입력 검증](../src/internal/marketing/input.js) · [HTTP 실행 예](s6/mysql.js). [web 기준](https://github.com/toanyOfficial/dandorak_web/tree/e8514ac690669735aac873118148dc70fcc13a8f/lib)의 naver-smartplace-service, smartplace-extension-import-service, smartplace-query-service와 저장·재연결 규칙을 참조했다. 로그인, 외부 요청, 브라우저 및 확장 프로그램 페어링은 web 담당이다.
+
+기본 비활성이다. 내부 프로세스에만 INTERNAL_MARKETING_ENABLED=true, INTERNAL_MARKETING_DB_USER, INTERNAL_MARKETING_DB_PASSWORD, INTERNAL_MARKETING_POOL_LIMIT(1–4)을 사용한다. INTERNAL_CLIENTS의 전용 서비스에 tenant, placeIds(허용 place ID 배열), marketing 역할 서명과 개별 W 번호의 :read 또는 :write 범위를 적용한다. 쓰기는 operation:read도 필요하다. 읽기와 쓰기 자격은 분리한다. 수집 주체별 사업장 접근을 허용한 후 web 서버가 서명해야 한다.
+
+DB195는 운영자 사전 준비 항목이다. [검증용 테이블](s6/schema.sql)은 스키마.md에서 뽑은 일회용 MySQL 전용이다. 운영에서는 테이블·열·생성 키·권한·보관 기한을 별도 확인한다. 서버는 주요 고유 인덱스와 이력·처리 기록 열을 기동 시 확인한다. DDL 권한은 필요 없다. [최소 권한 예시](s6/mysql.js)의 테스트 전용 실패 제약은 운영에 적용하지 않는다.
+
+|기능|호출과 결과|
+|---|---|
+|W117·118|placeId로 조회하며 허용 사업장이 하나일 때만 생략할 수 있다. PUT 경로 ID는 placeId다. 이전 placeSeq도 허용 범위인지 확인하며 새 ID가 없을 때만 기존 행을 보정한다. 다른 사업장의 예약·전화 식별자와 충돌하면 409다.|
+|W119|chrome_extension 원본 10 MiB 이하. 요청 URL에서 분석 차원만 보존하고 헤더·인증 필드를 제거한다. 동일 captureId와 같은 정제 내용은 기존 접수 결과, 다른 내용은 409다.|
+|W120|경로 ID는 W119가 돌려준 숫자 id다. placeId와 parserVersion 1을 보낸다. 유입과 스마트콜은 지표로 변환한다. 기존 확장의 report는 원본 이력만 남기며 예약 지표는 W123으로 제공한다. 해석 실패는 HTTP 200에서도 parseStatus가 parse_failed이므로 확인한다. 원본 수정이 필요하면 새 captureId로 접수한다.|
+|W121|placeId 필수. captureId, targetType, parseStatus, receivedDate, from·to로 조회한다. 최근 100건까지 반환하며 응답 원문·URL·상세 오류는 노출하지 않는다.|
+|W122|placeId와 month(YYYY-MM)로 월별 운영표를 받는다. 기존 web 조회에 사업장 조건을 추가했다. 미수집은 null, 수집된 0은 0이다. metricCode 지정 시 단위와 값 목록을 받는다. 월별 원본 2만 행, 지정 지표 5천 행을 초과하면 422로 중단한다.|
+|W123|placeId, startDate, endDate, periodType, target, normalizedRows, 선택 apiCollection. 한 요청에 한 대상, 최대 366일·1 MiB·100개 지표 정의·2천 행이다. 같은 사업장 내 이전 예약 지표만 재연결하고 기간·이력·지표를 함께 저장한다. failedCount도 확인한다.|
+
+쓰기마다 별도 멱등 키를 사용한다. 같은 키와 같은 내용은 저장한 응답을 재사용한다. 접수 이후 중단되면 이력에서 미완료 건만 찾는다. 통신 결과가 불명확하면 W125를 조회하고 같은 키로 확인한다. 확정 실패를 보정한 대상만 새 키로 제출한다. S6 쓰기는 전용 MySQL 잠금으로 직렬화한다. 직접 DB 작성자와 동시에 운영하지 않는다.
+
+npm run verify:s6는 official 브라우저·HTTP와 S1–S5, S6를 검사한다. 실제 운영 활성화 전 M-7에서 시험 사업장 선택·보정, 원본 정제, 월 마감 지표, 중단 후 복구 및 혼합 부하를 확인한다. 전환·복귀 시 수집기를 먼저 멈추고 접수 키와 대상별 커밋을 대사해 미완료만 인계한다. 운영 전환과 배포는 별도 승인 대상이다.

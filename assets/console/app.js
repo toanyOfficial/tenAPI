@@ -109,10 +109,12 @@ $('request').onsubmit = async event => {
   $('copy').textContent = '복사';
   const started = performance.now();
   try {
-    const response = await fetch(path, {
+    const response = await fetch('/console/api' + path, {
       method, headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify(values)
     });
-    $('json').textContent = JSON.stringify(await response.json(), null, 2);
+    const data = await response.json();
+    if (response.status === 401 && data.code === 'LOGIN_REQUIRED') return location.replace('/console/login');
+    $('json').textContent = JSON.stringify(data, null, 2);
     $('status').textContent = 'HTTP ' + response.status;
     $('status').classList.add(response.ok ? 'good' : 'bad');
     runs.unshift({ id: selected, values, status: response.status, time: new Date().toLocaleTimeString('ko-KR') });
@@ -133,9 +135,11 @@ $('request').onsubmit = async event => {
 async function init() {
   try {
     const response = await fetch('/console/config', { headers });
+    if (response.status === 401) return location.replace('/console/login');
     if (!response.ok) throw Error();
     config = await response.json();
-    $('host').textContent = '127.0.0.1:' + config.apiPort;
+    $('logout').hidden = !config.authenticated;
+    $('host').textContent = config.authenticated ? '관리자' : '127.0.0.1:' + config.apiPort;
     select(selected);
     $('execute').disabled = false;
   } catch {
@@ -143,3 +147,5 @@ async function init() {
   }
 }
 init();
+
+window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });

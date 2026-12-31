@@ -2,7 +2,7 @@ import { expect } from './input.js';
 
 async function schedule(run, p) {
   // Lock the parent even when there is no schedule row yet.
-  expect((await run('SELECT id FROM dandorak_employee WHERE id=? FOR UPDATE', p.id)).length);
+  expect((await run('SELECT id FROM dandorak_employee WHERE id=? FOR SHARE', p.id)).length);
   const rows = await run(
     'SELECT id FROM dandorak_schedule WHERE employee_id=? AND date=? FOR UPDATE',
     p.id,

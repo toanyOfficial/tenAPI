@@ -29,8 +29,19 @@ export async function command(pool, actor, key, op, input, work) {
   const claim = randomUUID();
   const c = await pool.getConnection();
   let reusable = false;
+  // The parent tables are read-only. Serialize even when the child row does not exist.
+  const lock =
+    op === 'W053'
+      ? 'schedule:' + input.id + ':' + input.date
+      : op === 'W047'
+        ? 'recipe:' + input.dandorak_item_id
+        : null;
   try {
     await c.query("SET SESSION time_zone='+09:00',innodb_lock_wait_timeout=3");
+    if (lock) {
+      const [[row]] = await c.execute("SELECT GET_LOCK(CONCAT('tenapi:',?),3) AS acquired", [lock]);
+      expect(row.acquired === 1, 'BUSY', 429);
+    }
     try {
       await c.execute(
         `INSERT INTO ${table}(service_id,tenant_id,subject_id,operation_key,status,request_hash,claim_id,lease_until)
@@ -70,6 +81,14 @@ export async function command(pool, actor, key, op, input, work) {
     return result;
   } finally {
     // Never recycle a connection with an uncertain transaction. Unresolved claims require reconciliation.
+    if (reusable && lock) {
+      try {
+        const [[row]] = await c.execute("SELECT RELEASE_LOCK(CONCAT('tenapi:',?)) AS released", [lock]);
+        reusable = row.released === 1;
+      } catch {
+        reusable = false;
+      }
+    }
     if (reusable) c.release();
     else c.destroy();
   }

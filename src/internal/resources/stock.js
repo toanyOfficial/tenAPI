@@ -228,7 +228,7 @@ export async function stock(run, op, p) {
         await one(run, recipeSelect + ' WHERE id=? FOR UPDATE', id);
         await run('UPDATE recipe SET yield_qty=? WHERE id=?', p.yield_qty, id);
       } else {
-        await one(run, 'SELECT id FROM dandorak_item WHERE id=? FOR UPDATE', p.dandorak_item_id);
+        await one(run, 'SELECT id FROM dandorak_item WHERE id=? FOR SHARE', p.dandorak_item_id);
         expect(
           !(await run(recipeSelect + ' WHERE dandorak_item_id=? FOR UPDATE', p.dandorak_item_id)).length,
           'RECIPE_ALREADY_EXISTS',

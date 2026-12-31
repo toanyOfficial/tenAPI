@@ -77,13 +77,13 @@ S2 조회는 S1과 같은 GET 서명이다. 변경은 별도 서비스로 분리
 |W044–045|선택 startDate, endDate. 등록은 price, quantity, unit. KST 오늘 단가로 저장.|
 |W046–048|dandorak_item_id로 조회. 등록은 품목과 yield_qty, 수정은 yield_qty.|
 |W049–052|ingredient_id, input_qty, input_unit으로 구성 저장. 최신 단가가 없으면 첫 누락 재료를 422로 반환.|
-|W053|날짜와 직원 ID에 role 1–4를 저장. 직원 행 잠금으로 동일 직원의 동시 변경을 직렬화.|
+|W053|날짜와 직원 ID에 role 1–4를 저장. 직원·일자별 MySQL 이름 잠금과 직원 행 공유 잠금으로 같은 일정의 동시 변경을 직렬화.|
 |W054–055|keyword와 limit(기본 100, 최대 300) 또는 발행처 ID.|
 |W056–057|keyword로 별칭 추가. 삭제는 경로의 키워드 ID와 본문의 vendorId를 함께 확인.|
 |W058–059|수정은 phone, channelNickname, primaryEmail, memo, address 중 일부. 등록은 officialName, phone, channelNickname 필수. businessNo, uniqueNo, representativeName 선택. 명칭·사업자번호·메일 키워드도 함께 저장.|
 
 ### 쓰기 전환 제한
 
-기본적으로 저장은 비활성이다. 내부 조회 계정과 다른 INTERNAL_WRITE_DB_USER, INTERNAL_WRITE_DB_PASSWORD, INTERNAL_WRITE_POOL_LIMIT 및 INTERNAL_WRITE_ENABLED=true가 있어야 한다. 기존 INTERNAL_DB_NAME과 같은 DB에서 대상 업무 테이블의 필요한 DML, 접수 테이블의 조회·추가·수정만 허용한다. 처리 기록은 서비스·테넌트·주체·키가 유일해야 한다. 키와 정규화된 대상·본문이 충돌하면 409다. 처리 중이면 202와 조회 위치를 반환한다. 업무 실패 시 저장점을 되돌린 후 실패 상태를 확정한다. 완료 결과는 업무 변경과 함께 커밋한다. 커밋 여부가 불명확하면 연결을 폐기하고 자동 재시도하지 않는다.
+기본적으로 저장은 비활성이다. 내부 조회 계정과 다른 INTERNAL_WRITE_DB_USER, INTERNAL_WRITE_DB_PASSWORD, INTERNAL_WRITE_POOL_LIMIT 및 INTERNAL_WRITE_ENABLED=true가 있어야 한다. 이름 잠금은 단일 MySQL 서버 범위이므로 다중 쓰기 서버에서는 사용하지 않는다. 기존 INTERNAL_DB_NAME과 같은 DB에서 대상 업무 테이블의 필요한 DML, 접수 테이블의 조회·추가·수정만 허용한다. 처리 기록은 서비스·테넌트·주체·키가 유일해야 한다. 키와 정규화된 대상·본문이 충돌하면 409다. 처리 중이면 202와 조회 위치를 반환한다. 업무 실패 시 저장점을 되돌린 후 실패 상태를 확정한다. 완료 결과는 업무 변경과 함께 커밋한다. 커밋 여부가 불명확하면 연결을 폐기하고 자동 재시도하지 않는다.
 
 운영 DDL은 포함하지 않는다. 원가 테이블은 web 검증용 정의를 참고한 합성 구조이며 실제 숫자 자릿수와 제약 확인이 필요하다. 운영 적용 전 테이블·인덱스·시간대, 접수 기록의 보존·삭제 권한, 계정별 연결 예산, 기존 직접 쓰기 중단 순서를 확인한다. 임대가 끝난 PENDING도 재실행하지 않는다. 담당자가 접수 행 잠금과 업무 커밋 증적을 대조하기 전까지 보류한다. 롤백 시 신규 쓰기를 먼저 막고 진행 중 요청과 완료 내역을 대조한 후 기존 경로를 재개한다.

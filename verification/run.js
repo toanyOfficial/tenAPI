@@ -5,7 +5,7 @@ import { decide, writeReport } from './report.js';
 const mode = process.argv[2];
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
 const unit = async () =>
-  execFileSync(process.execPath, ['--test', 'test/api.test.js', 'test/s0/*.test.js'], {
+  execFileSync(process.execPath, ['--test', 'test/api.test.js', 'test/s0/*.test.js', 'test/s1/*.test.js'], {
     env: { PATH: process.env.PATH },
     stdio: 'inherit',
     timeout: 60000
@@ -19,6 +19,7 @@ const suites = {
   contracts: { unit },
   official: { official },
   s0: { unit, official },
+  s1: { unit, official },
   all: { unit, official, web: null, mixedLoad: null, fieldReview: null }
 };
 if (!Object.hasOwn(suites, mode)) throw Error('Unknown verification scope');

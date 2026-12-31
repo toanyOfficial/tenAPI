@@ -44,8 +44,8 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.5.0
-      - run: npm ci --ignore-scripts && npm ci --prefix verification --ignore-scripts
-      - run: npm run verify:s0
+      - run: npm ci --ignore-scripts && npm ci --prefix src/internal --ignore-scripts --legacy-peer-deps && npm ci --prefix verification --ignore-scripts
+      - run: npm run verify:s1
         env:
           OFFICIAL_REPO: .consumer
           CHROMIUM_BIN: /usr/bin/google-chrome

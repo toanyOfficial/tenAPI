@@ -26,7 +26,12 @@ export function writeReport(report) {
         ' | ' +
         (r.reason ||
           (r.reference && r.candidate
-            ? r.reference.cases + ' vs ' + r.candidate.cases + ' HTTP, Chromium, W125'
+            ? r.reference.cases +
+              ' vs ' +
+              r.candidate.cases +
+              ' HTTP, Chromium, W125, ' +
+              r.webRoutes +
+              ' S1 routes'
             : r.status === 'PASS'
               ? 'executed'
               : '—')) +
